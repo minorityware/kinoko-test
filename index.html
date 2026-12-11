@@ -1,0 +1,2217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>キノコ探し プロトタイプ</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:#2e4a2a; color:#3a2e22; overflow:hidden;
+    display:flex; justify-content:center;
+  }
+  #app {
+    width:min(100vw, 62vh); height:100dvh; margin:0 auto;
+    display:flex; flex-direction:column; background:#7aa860;
+    box-shadow:0 0 24px rgba(0,0,0,.35);
+  }
+  header {
+    background:linear-gradient(#fff8ec,#ffefc9);
+    padding:calc(6px + env(safe-area-inset-top)) 8px 8px; border-bottom:3px solid #8a6b42; z-index:500;
+    flex:none;
+  }
+  #stage-nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  #stage-label { font-weight:700; font-size:17px; color:#5b4226; }
+  .nav-btn {
+    width:38px; height:30px; border-radius:15px; border:2px solid #8a6b42;
+    background:#fff; font-size:15px; color:#5b4226; cursor:pointer;
+  }
+  .nav-btn:disabled { opacity:.3; }
+  #quests { display:flex; gap:8px; min-height:64px; align-items:stretch; }
+  .quest-card {
+    flex:1; max-width:32%; background:#fff; border:3px solid #e0a83e; border-radius:14px;
+    display:flex; align-items:center; justify-content:center; gap:2px; padding:4px;
+    box-shadow:0 2px 0 rgba(0,0,0,.12); position:relative;
+    animation:card-in .35s ease;
+  }
+  .quest-card img { height:48px; max-width:52px; object-fit:contain; pointer-events:none; }
+  .quest-card .cnt {
+    font-size:20px; font-weight:800; color:#c2543a; background:#ffefd6;
+    border-radius:10px; padding:1px 7px; min-width:34px; text-align:center;
+  }
+  .quest-card .cnt.pop { animation:pop .3s ease; }
+  .quest-card.done { animation:card-done .45s ease forwards; border-color:#7bc47f; background:#eaffea; }
+  @keyframes card-in { from { transform:translateY(-14px); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes card-done { 40% { transform:scale(1.12); } to { transform:scale(.6); opacity:0; } }
+  @keyframes pop { 40% { transform:scale(1.45); } }
+  #field-wrap {
+    flex:1 1 auto; min-height:0; width:100%;
+    display:flex; align-items:center; justify-content:center;
+  }
+  html, body, #app { touch-action:none; }
+  #field {
+    position:relative; flex:none;
+    background:url("assets/bg_forest.jpg") center/cover no-repeat;
+    overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none;
+  }
+  .mush, .obj { position:absolute; }
+  .mush img, .obj img { width:100%; display:block; pointer-events:none;
+    -webkit-user-drag:none; }
+  /* 見た目バリエーション（反転・傾き）は内側ラッパーが担当し、
+     外側 .mush のアニメーション（collect/shake/reveal/hint-glow）の transform と競合させない */
+  .mush-in { width:100%; pointer-events:none; }
+  .mush-in img { width:100%; display:block; pointer-events:none; -webkit-user-drag:none; }
+  .mush { cursor:pointer; transition:filter .2s; }
+  .mush.collected { animation:collect .3s ease forwards; }
+  @keyframes collect {
+    35% { transform:scale(1.3) translateY(-4%); filter:brightness(1.25); }
+    to { transform:scale(1.55) translateY(-10%); opacity:0; filter:brightness(1.5); }
+  }
+  .shake { animation:shake .32s ease; }
+  @keyframes shake {
+    20% { transform:translateX(-4%) rotate(-3deg); } 45% { transform:translateX(4%) rotate(3deg); }
+    70% { transform:translateX(-3%) rotate(-2deg); }
+  }
+  .reveal-pop { animation:reveal .45s ease; }
+  @keyframes reveal { 0% { transform:scale(.6); } 55% { transform:scale(1.18); } 100% { transform:scale(1); } }
+  .hint-glow { animation:hintglow .55s ease-in-out 5; z-index:900 !important; }
+  @keyframes hintglow {
+    50% { transform:scale(1.14); filter:brightness(1.35) drop-shadow(0 0 14px #ffe94a) drop-shadow(0 0 5px #fff); }
+  }
+  .sparkle {
+    position:absolute; pointer-events:none; z-index:950; color:#fff176;
+    text-shadow:0 0 6px #ffb300; animation:spark .6s ease-out forwards; font-size:18px;
+  }
+  @keyframes spark { to { transform:translate(var(--dx),var(--dy)) scale(.3) rotate(90deg); opacity:0; } }
+  .obj { cursor:grab; }
+  .obj.dragging { cursor:grabbing; filter:brightness(1.06); }
+  /* 大きな物（動かせない）: 根元の岩・草で見分ける。縮む物（木）はタップで縮小する */
+  .obj.fixed { cursor:default; }
+  .obj.shrinkable { cursor:pointer; }
+  .obj .fixed-base {
+    position:absolute; bottom:-5%; left:50%; transform:translateX(-50%);
+    font-size:13px; line-height:1; pointer-events:none; white-space:nowrap;
+    filter:drop-shadow(0 1px 1px rgba(0,0,0,.25));
+  }
+  /* 環境アニメーション（タップ判定なし） */
+  .fx { position:absolute; pointer-events:none; }
+  .fx img { width:100%; display:block; pointer-events:none; -webkit-user-drag:none; }
+  .bfly img { animation:flap .26s ease-in-out infinite alternate; transform-origin:50% 50%; }
+  @keyframes flap { from { transform:scaleX(1); } to { transform:scaleX(.5); } }
+  /* 川ステージ: 流れるキノコ（乗り物は葉・丸太・亀） */
+  .flow-item { position:absolute; cursor:pointer; }
+  .flow-in { position:relative; width:100%; transition:transform .8s ease, opacity .8s ease; }
+  .flow-item .vehicle {
+    position:absolute; left:50%; transform:translateX(-50%); top:54%;
+    display:block; pointer-events:none; -webkit-user-drag:none;
+  }
+  .flow-item .fmush { position:relative; width:100%; display:block; pointer-events:none;
+    -webkit-user-drag:none; }
+  .flow-item.collected { animation:collect .3s ease forwards; }
+  /* 沈む個体: 水中では半透明でタップ不可、浮き上がると戻る */
+  .flow-item.sunk { pointer-events:none; }
+  .flow-item.sunk .flow-in { transform:translateY(38%); opacity:.45; }
+  /* 鳥に運ばれるキノコ（発見要素・タップ対象） */
+  .carry-item { position:absolute; cursor:pointer; }
+  .carry-item img { display:block; pointer-events:none; -webkit-user-drag:none; }
+  .carry-item .cbird { width:100%; }
+  .carry-item .cmush { position:absolute; left:50%; transform:translateX(-50%); top:58%; }
+  .carry-item.collected { animation:collect .3s ease forwards; }
+  /* 池ステージ: キノコを背負って泳ぐ亀 */
+  .pond-turtle { position:absolute; cursor:pointer; }
+  .pond-turtle .tin { position:relative; width:100%; transition:transform .9s ease, opacity .9s ease; }
+  .pond-turtle img { display:block; pointer-events:none; -webkit-user-drag:none; }
+  .pond-turtle .timg { width:100%; }
+  .pond-turtle .tmush { position:absolute; left:50%; transform:translateX(-50%); top:-48%; width:55%; }
+  .pond-turtle.sunk { pointer-events:none; }
+  .pond-turtle.sunk .tin { transform:translateY(34%); opacity:.45; }
+  .ghost { position:fixed; z-index:2000; pointer-events:none; transition:all .45s ease; }
+  #bubble {
+    position:absolute; left:50%; bottom:5%; transform:translateX(-50%);
+    background:rgba(255,255,255,.95); border:3px solid #e0a83e; border-radius:16px;
+    padding:8px 14px; font-size:15px; font-weight:700; color:#5b4226; z-index:960;
+    text-align:center; max-width:86%; box-shadow:0 3px 8px rgba(0,0,0,.2);
+    transition:opacity .4s; pointer-events:none; line-height:1.5;
+  }
+  #bubble.hidden { opacity:0; }
+  footer {
+    flex:none; background:linear-gradient(#ffefc9,#fff8ec); border-top:3px solid #8a6b42;
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom)); z-index:500;
+  }
+  #tray-wrap { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  #tray-label { font-size:12px; font-weight:800; color:#5b4226; white-space:nowrap; line-height:1.3; }
+  #tray { display:flex; gap:5px; flex:1; flex-wrap:wrap; }
+  .tray-slot {
+    width:38px; height:38px; border:2.5px dashed #b89b62; border-radius:10px;
+    background:rgba(255,255,255,.55); display:flex; align-items:center; justify-content:center;
+  }
+  .tray-slot.filled { border-style:solid; border-color:#8a6b42; background:#fff; }
+  .tray-slot img { width:88%; height:88%; object-fit:contain; pointer-events:none; }
+  .tray-slot.popin img { animation:pop .3s ease; }
+  #remain { font-size:13px; font-weight:700; color:#5b4226; white-space:nowrap; }
+  /* 右下の Netlify バッジ（約70px四方）にボタンが重ならないよう余白を確保 */
+  #btn-row { display:flex; gap:8px; align-items:center; padding-right:84px; }
+  #hint-btn {
+    flex:1; height:46px; border-radius:23px; border:2px solid #b97f16;
+    background:linear-gradient(#ffd94d,#ffb52e); font-size:17px; font-weight:800; color:#6b4a00;
+    cursor:pointer; box-shadow:0 3px 0 #b97f16;
+  }
+  #hint-btn:active { transform:translateY(2px); box-shadow:none; }
+  #restart-btn {
+    height:46px; padding:0 14px; border-radius:23px; border:2px solid #8a6b42;
+    background:#fff; font-size:14px; font-weight:700; color:#5b4226; cursor:pointer;
+  }
+  .overlay {
+    position:fixed; inset:0; background:rgba(30,40,20,.55); z-index:1000;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .overlay.hidden { display:none; }
+  .panel {
+    background:#fffaf0; border:4px solid #e0a83e; border-radius:22px; padding:24px 22px;
+    text-align:center; width:min(84vw,340px); box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .panel h2 { font-size:24px; color:#5b4226; margin-bottom:8px; }
+  .panel p { font-size:14px; color:#7a6a55; margin-bottom:14px; line-height:1.6; }
+  .panel .big-btn {
+    display:block; width:100%; height:50px; border-radius:25px; border:none; cursor:pointer;
+    background:linear-gradient(#8fd07a,#5da244); color:#fff; font-size:18px; font-weight:800;
+    box-shadow:0 4px 0 #437434; margin-top:8px;
+  }
+  .panel .big-btn:active { transform:translateY(2px); box-shadow:none; }
+  .panel .sub-btn {
+    display:block; width:100%; height:42px; border-radius:21px; margin-top:10px; cursor:pointer;
+    background:#fff; border:2px solid #8a6b42; color:#5b4226; font-size:15px; font-weight:700;
+  }
+  .stars { font-size:34px; letter-spacing:6px; margin-bottom:6px; }
+  .stars span { display:inline-block; animation:starpop .6s ease both; }
+  .stars span:nth-child(2) { animation-delay:.15s; } .stars span:nth-child(3) { animation-delay:.3s; }
+  @keyframes starpop { 0% { transform:scale(0) rotate(-40deg); } 70% { transform:scale(1.4); } 100% { transform:scale(1); } }
+  #ad-count { font-size:44px; font-weight:800; color:#c2543a; margin:8px 0; }
+  #ad-bar-wrap { height:10px; background:#eee; border-radius:5px; overflow:hidden; margin:10px 0 16px; }
+  #ad-bar { height:100%; width:0%; background:#ffb52e; }
+  #ad-close:disabled { opacity:.4; }
+</style>
+<script type="application/json" id="game-params">
+{
+  "fieldW": 100,
+  "fieldH": 150,
+  "tray": { "capacity": 6, "adBonus": 3 },
+  "test": { "unlockAllStages": true },
+  "appearance": {
+    "sizeTiers": [0.8, 1.0, 1.2],
+    "depthBias": 0.6,
+    "tiltMaxDeg": 12,
+    "riverTiltMaxDeg": 5,
+    "flipRate": 0.5,
+    "minTapPx": 48,
+    "refFieldPx": 390
+  },
+  "creatures": { "butterflies": 2, "bug": true, "birdMin": 9000, "birdMax": 16000 },
+  "discovery": {
+    "shrinkScale": 0.55,
+    "halfHideRate": 0.08,
+    "halfHideCovMin": 0.4,
+    "halfHideCovMax": 0.6,
+    "birdCarryMinStage": 2,
+    "birdCarryIntervalMin": 15000,
+    "birdCarryIntervalMax": 30000,
+    "birdCarrySpeed": 16,
+    "birdCarryFirstDelayMin": 5000,
+    "birdCarryFirstDelayMax": 9000
+  },
+  "fx": {
+    "butterfly": { "img": "assets/fx_butterfly.png", "aspect": 1.434 },
+    "bird":      { "img": "assets/fx_bird.png",      "aspect": 1.169 },
+    "bug":       { "img": "assets/fx_bug.png",       "aspect": 1.324 },
+    "leaf":      { "img": "assets/fx_leaf.png",      "aspect": 1.076 },
+    "turtle":    { "img": "assets/fx_turtle.png",    "aspect": 1.502 }
+  },
+  "worlds": {
+    "forest": { "bg": "assets/bg_forest.jpg" },
+    "river":  { "bg": "assets/bg_river.jpg" },
+    "pond":   { "bg": "assets/bg_pond.jpg" }
+  },
+  "river": {
+    "flowSpeed": 10,
+    "spawnInterval": 2400,
+    "maxOnScreen": 5,
+    "waterHalfWidth": 12,
+    "pathX": [[0,47],[15,47],[30,44],[45,55],[60,60],[75,52],[90,40],[105,36],[120,42],[135,38],[150,33]],
+    "vehicles": [
+      {"id":"leaf",   "img":"assets/fx_leaf.png",   "aspect":1.076, "wMul":1.8, "weight":50},
+      {"id":"log",    "img":"assets/obj_log.png",   "aspect":1.836, "wMul":2.4, "weight":30},
+      {"id":"turtle", "img":"assets/fx_turtle.png", "aspect":1.502, "wMul":2.1, "weight":20}
+    ],
+    "sinkRate": 0.25,
+    "sinkDownMin": 2500,
+    "sinkDownMax": 4500,
+    "sinkUpMin": 6000,
+    "sinkUpMax": 9000
+  },
+  "pond": {
+    "turtleCount": 2,
+    "turtleW": 24,
+    "turtleSpeed": 3.0,
+    "path": [[52,18],[62,55],[74,30],[86,68],[97,38]],
+    "sinkDownMin": 3000,
+    "sinkDownMax": 5000,
+    "sinkUpMin": 7000,
+    "sinkUpMax": 11000,
+    "landZones": [[0,25],[106,150]]
+  },
+  "types": [
+    {"id":"aka_bigdots","name":"あか大てん","img":"assets/m_aka_bigdots.png","aspect":0.824},
+    {"id":"aka_smalldots","name":"あか小てん","img":"assets/m_aka_smalldots.png","aspect":0.850},
+    {"id":"ao","name":"あお","img":"assets/m_ao.png","aspect":0.755},
+    {"id":"sorairo","name":"そらいろ","img":"assets/m_sorairo.png","aspect":0.858},
+    {"id":"cream","name":"クリーム","img":"assets/m_cream.png","aspect":0.847},
+    {"id":"ki_stripe","name":"きいろシマ","img":"assets/m_ki_stripe.png","aspect":0.792},
+    {"id":"pink_frill","name":"ピンクフリル","img":"assets/m_pink_frill.png","aspect":0.721},
+    {"id":"pink_stripe","name":"ピンクシマ","img":"assets/m_pink_stripe.png","aspect":0.858},
+    {"id":"murasaki_star","name":"むらさき星","img":"assets/m_murasaki_star.png","aspect":0.816},
+    {"id":"murasaki_frill","name":"むらさきフリル","img":"assets/m_murasaki_frill.png","aspect":0.997},
+    {"id":"chairo_mini","name":"ちゃいろミニ","img":"assets/m_chairo_mini.png","aspect":0.744},
+    {"id":"teal_dots","name":"ティールてん","img":"assets/m_teal_dots.png","aspect":0.866},
+    {"id":"white_browndots","name":"しろちゃてん","img":"assets/m_white_browndots.png","aspect":0.861},
+    {"id":"navy_moon","name":"こん月","img":"assets/m_navy_moon.png","aspect":0.947},
+    {"id":"nemuri","name":"ねむり","img":"assets/m_nemuri.png","aspect":0.879},
+    {"id":"midori_leaf","name":"みどり葉かさ","img":"assets/m_midori_leaf.png","aspect":0.800}
+  ],
+  "kinGroups": [
+    ["aka_bigdots","aka_smalldots"],
+    ["ao","sorairo"],
+    ["pink_frill","pink_stripe"],
+    ["murasaki_star","murasaki_frill"],
+    ["ki_stripe","cream"]
+  ],
+  "objects": [
+    {"id":"tree","img":"assets/obj_tree.png","aspect":0.829,"w":36,"occluder":true,"heavy":true,"shrinkable":true},
+    {"id":"stump","img":"assets/obj_stump.png","aspect":1.064,"w":25,"occluder":true,"heavy":true},
+    {"id":"rock","img":"assets/obj_rock.png","aspect":1.101,"w":21,"occluder":true,"heavy":true},
+    {"id":"bush","img":"assets/obj_bush.png","aspect":1.162,"w":27,"occluder":true},
+    {"id":"leafpile","img":"assets/obj_leafpile.png","aspect":1.597,"w":27,"occluder":true},
+    {"id":"fern","img":"assets/obj_fern.png","aspect":1.124,"w":23,"occluder":true},
+    {"id":"log","img":"assets/obj_log.png","aspect":1.836,"w":29,"occluder":true,"heavy":true},
+    {"id":"flowers","img":"assets/obj_flowers.png","aspect":1.392,"w":21,"occluder":true}
+  ],
+  "stageParams": [
+    {"total":9,  "types":3, "slots":1, "perMin":3, "perMax":3, "kinRate":0,    "hideRate":0,    "stackRate":0,    "stackDepth":2, "overlap":0,    "objects":5, "halfHideRate":0},
+    {"total":15, "types":3, "slots":1, "perMin":5, "perMax":5, "kinRate":0,    "hideRate":0.07, "stackRate":0,    "stackDepth":2, "overlap":0,    "objects":6, "halfHideRate":0},
+    {"total":20, "types":4, "slots":1, "perMin":5, "perMax":5, "kinRate":0,    "hideRate":0.10, "stackRate":0.05, "stackDepth":2, "overlap":0.05, "objects":6, "halfHideRate":0.05},
+    {"total":24, "types":4, "slots":2, "perMin":6, "perMax":6, "kinRate":0.5,  "hideRate":0.10, "stackRate":0.08, "stackDepth":2, "overlap":0.08, "objects":7},
+    {"total":28, "types":5, "slots":2, "perMin":5, "perMax":6, "kinRate":0.5,  "hideRate":0.12, "stackRate":0.10, "stackDepth":2, "overlap":0.10, "objects":7},
+    {"total":32, "types":5, "slots":2, "perMin":6, "perMax":7, "kinRate":0.6,  "hideRate":0.12, "stackRate":0.12, "stackDepth":3, "overlap":0.12, "objects":8},
+    {"total":36, "types":6, "slots":2, "perMin":6, "perMax":6, "kinRate":0.6,  "hideRate":0.15, "stackRate":0.14, "stackDepth":3, "overlap":0.15, "objects":8},
+    {"total":40, "types":7, "slots":3, "perMin":5, "perMax":6, "kinRate":0.7,  "hideRate":0.15, "stackRate":0.16, "stackDepth":3, "overlap":0.18, "objects":9},
+    {"total":44, "types":8, "slots":3, "perMin":5, "perMax":6, "kinRate":0.7,  "hideRate":0.18, "stackRate":0.18, "stackDepth":3, "overlap":0.20, "objects":9},
+    {"total":48, "types":8, "slots":3, "perMin":6, "perMax":6, "kinRate":0.8,  "hideRate":0.20, "stackRate":0.20, "stackDepth":3, "overlap":0.22, "objects":10},
+    {"world":"river", "total":15, "types":4, "slots":1, "perMin":5, "perMax":5, "kinRate":0,   "hideRate":0.07, "stackRate":0,    "stackDepth":2, "overlap":0,    "objects":6, "flowing":2, "vehicles":["leaf","log"],              "sinkRate":0,    "flowSpeed":9},
+    {"world":"river", "total":24, "types":5, "slots":2, "perMin":6, "perMax":6, "kinRate":0.5, "hideRate":0.08, "stackRate":0.05, "stackDepth":2, "overlap":0.05, "objects":7, "flowing":3, "vehicles":["leaf","log","turtle"], "sinkRate":0.3,  "flowSpeed":11},
+    {"world":"pond",  "total":20, "types":4, "slots":2, "perMin":5, "perMax":5, "kinRate":0,   "hideRate":0.08, "stackRate":0.05, "stackDepth":2, "overlap":0.04, "objects":6, "turtles":2},
+    {"world":"river", "total":28, "types":6, "slots":2, "perMin":5, "perMax":6, "kinRate":0.5, "hideRate":0.12, "stackRate":0.08, "stackDepth":2, "overlap":0.08, "objects":8, "flowing":3, "vehicles":["leaf","log","turtle"], "sinkRate":0.25, "flowSpeed":10, "halfHideRate":0.12}
+  ]
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div id="stage-nav">
+      <button class="nav-btn" id="prev-stage" aria-label="前のステージ">◀</button>
+      <div id="stage-label">ステージ 1</div>
+      <button class="nav-btn" id="next-stage" aria-label="次のステージ">▶</button>
+    </div>
+    <div id="quests"></div>
+  </header>
+  <div id="field-wrap">
+    <div id="field">
+      <div id="bubble" class="hidden"></div>
+    </div>
+  </div>
+  <footer>
+    <div id="tray-wrap">
+      <div id="tray-label">ほかん<br>トレイ</div>
+      <div id="tray"></div>
+      <div id="remain"></div>
+    </div>
+    <div id="btn-row">
+      <button id="hint-btn">💡 ヒント</button>
+      <button id="restart-btn">↺ やりなおす</button>
+    </div>
+  </footer>
+</div>
+
+<div id="ad-modal" class="overlay hidden">
+  <div class="panel">
+    <h2>📺 広告モック</h2>
+    <p>ここに広告が表示されます<br>（プロトタイプのため実際には広告は出ません）</p>
+    <div id="ad-count">3</div>
+    <div id="ad-bar-wrap"><div id="ad-bar"></div></div>
+    <button class="big-btn" id="ad-close" disabled>とじる</button>
+  </div>
+</div>
+
+<div id="over-overlay" class="overlay hidden">
+  <div class="panel">
+    <h2>🧺 トレイが いっぱい！</h2>
+    <p id="over-text">ほかんトレイが いっぱいに なってしまった！</p>
+    <button class="big-btn" id="over-continue">📺 広告を見て +3枠で つづける</button>
+    <button class="sub-btn" id="over-retry">ステージを やりなおす</button>
+  </div>
+</div>
+
+<div id="clear-overlay" class="overlay hidden">
+  <div class="panel">
+    <div class="stars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
+    <h2 id="clear-title">ステージクリア！</h2>
+    <p id="clear-text">全部のキノコを見つけました</p>
+    <button class="big-btn" id="clear-next">つぎのステージへ ▶</button>
+    <button class="sub-btn" id="clear-replay">もう一度あそぶ</button>
+  </div>
+</div>
+
+<script id="game-js">
+"use strict";
+/* ページ全体のピンチ拡大・ダブルタップ拡大を禁止（iOS Safariはuser-scalable=noを無視するためJSで抑止。
+   Node検証ハーネスでも読み込めるよう typeof document でガードする） */
+if (typeof document !== "undefined") {
+  document.addEventListener("gesturestart", (e) => e.preventDefault());
+  document.addEventListener("gesturechange", (e) => e.preventDefault());
+  document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  let _lastTouchEnd = 0;
+  document.addEventListener("touchend", (e) => {
+    const now = Date.now();
+    /* ボタン類のクリックは妨げない（素早い連打操作の誤爆防止） */
+    if (now - _lastTouchEnd <= 350 && !(e.target.closest && e.target.closest("button"))) e.preventDefault();
+    _lastTouchEnd = now;
+  }, { passive: false });
+}
+/* ============================================================
+   キノコ探し プロトタイプ v2
+   GameCore: ステージ生成（純粋関数・Node検証可能）
+   UI層: DOM描画と操作（ブラウザのみ）
+   v2: 保管トレイ制（満杯でゲームオーバー）／川ステージ／環境アニメーション
+   v3: キノコの見た目バリエーション（大きさ3段階・左右反転・傾き±12度。
+       お題カードは正立のまま。スタックは「上の段階≧下の段階」のときだけ隠す）
+   v4: 発見要素（固定物の半隠れ／鳥の運搬／川の乗り物3種と沈む個体／池ステージと亀）
+   ============================================================ */
+const GameCore = (() => {
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(arr, rnd) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  const rectOf = (x, y, w, aspect) => ({ x, y, w, h: w / aspect });
+  function overlapRatio(inner, outer) {
+    // inner の面積のうち outer と重なる割合
+    const ix = Math.max(0, Math.min(inner.x + inner.w, outer.x + outer.w) - Math.max(inner.x, outer.x));
+    const iy = Math.max(0, Math.min(inner.y + inner.h, outer.y + outer.h) - Math.max(inner.y, outer.y));
+    const area = inner.w * inner.h;
+    return area > 0 ? (ix * iy) / area : 0;
+  }
+
+  /* --- 見た目バリエーション（大きさ段階・反転・傾き） --- */
+  function appearanceOf(P) {
+    const a = (P && P.appearance) || {};
+    return {
+      sizeTiers: Array.isArray(a.sizeTiers) && a.sizeTiers.length ? a.sizeTiers : [0.8, 1.0, 1.2],
+      depthBias: a.depthBias != null ? a.depthBias : 0.6,
+      tiltMaxDeg: a.tiltMaxDeg != null ? a.tiltMaxDeg : 12,
+      riverTiltMaxDeg: a.riverTiltMaxDeg != null ? a.riverTiltMaxDeg : 5,
+      flipRate: a.flipRate != null ? a.flipRate : 0.5,
+      minTapPx: a.minTapPx != null ? a.minTapPx : 48,
+      refFieldPx: a.refFieldPx != null ? a.refFieldPx : 390,
+    };
+  }
+  /* タップ判定の下限（minTapPx）をフィールド単位に換算した最小幅。
+     キノコの表示幅はこれを下回らないようクランプする（当たり判定の四角は幅×高さでこれ以上になる） */
+  function minWUnits(P) {
+    const a = appearanceOf(P);
+    return a.minTapPx / a.refFieldPx * P.fieldW;
+  }
+  /* 大きさ段階の抽選。depth は画面の縦位置（0=奥/上 〜 1=手前/下）。
+     手前ほど大きい段階、奥ほど小さい段階が出やすくなる弱い相関を持たせる */
+  function pickTierIdx(P, rnd, depth) {
+    const a = appearanceOf(P);
+    const n = a.sizeTiers.length;
+    if (n === 1) return 0;
+    const d = Math.min(1, Math.max(0, depth));
+    const weights = a.sizeTiers.map((_, i) => 1 - a.depthBias * Math.abs(d - i / (n - 1)));
+    const sum = weights.reduce((x, y) => x + y, 0);
+    let r = rnd() * sum;
+    for (let i = 0; i < n; i++) { r -= weights[i]; if (r < 0) return i; }
+    return n - 1;
+  }
+  /* スタックで「上が下を隠す」のは、上の大きさ段階が下と同じか大きいときだけ。
+     小さいキノコが大きいキノコの上に乗っても下は隠れない（見えたままタップ可能） */
+  function stackHides(cover, under) {
+    const ct = cover && cover.tier != null ? cover.tier : 1;
+    const ut = under && under.tier != null ? under.tier : 1;
+    return ct >= ut;
+  }
+
+  /* --- 発見要素（大きな物・半隠れ・鳥の運搬）のパラメータ ---
+     v5: 固定物はランダム抽選ではなく、オブジェクト定義の heavy 分類で決まる。
+     shrinkScale は「大きな物のうち縮む部分がある物（木）」をタップしたときの縮小率 */
+  function discoveryOf(P) {
+    const d = (P && P.discovery) || {};
+    return {
+      shrinkScale: d.shrinkScale != null ? d.shrinkScale : 0.55,
+      halfHideRate: d.halfHideRate != null ? d.halfHideRate : 0.08,
+      halfHideCovMin: d.halfHideCovMin != null ? d.halfHideCovMin : 0.4,
+      halfHideCovMax: d.halfHideCovMax != null ? d.halfHideCovMax : 0.6,
+      birdCarryMinStage: d.birdCarryMinStage != null ? d.birdCarryMinStage : 2,
+    };
+  }
+  /* --- 川（乗り物・沈む個体）のパラメータ --- */
+  function riverOf(P) {
+    const r = (P && P.river) || {};
+    return {
+      waterHalfWidth: r.waterHalfWidth != null ? r.waterHalfWidth : 12,
+      vehicles: Array.isArray(r.vehicles) && r.vehicles.length ? r.vehicles
+        : [{ id: "leaf", img: "assets/fx_leaf.png", aspect: 1.076, wMul: 1.8, weight: 50 }],
+      sinkRate: r.sinkRate != null ? r.sinkRate : 0,
+      sinkDownMin: r.sinkDownMin != null ? r.sinkDownMin : 2500,
+      sinkDownMax: r.sinkDownMax != null ? r.sinkDownMax : 4500,
+      sinkUpMin: r.sinkUpMin != null ? r.sinkUpMin : 6000,
+      sinkUpMax: r.sinkUpMax != null ? r.sinkUpMax : 9000,
+    };
+  }
+  /* --- 池（亀・陸地ゾーン）のパラメータ --- */
+  function pondOf(P) {
+    const p = (P && P.pond) || {};
+    return {
+      turtleCount: p.turtleCount != null ? p.turtleCount : 2,
+      turtleW: p.turtleW != null ? p.turtleW : 24,
+      turtleSpeed: p.turtleSpeed != null ? p.turtleSpeed : 3.0,
+      path: Array.isArray(p.path) && p.path.length >= 2 ? p.path
+        : [[52, 18], [62, 55], [74, 30], [86, 68], [97, 38]],
+      sinkDownMin: p.sinkDownMin != null ? p.sinkDownMin : 3000,
+      sinkDownMax: p.sinkDownMax != null ? p.sinkDownMax : 5000,
+      sinkUpMin: p.sinkUpMin != null ? p.sinkUpMin : 7000,
+      sinkUpMax: p.sinkUpMax != null ? p.sinkUpMax : 11000,
+      landZones: Array.isArray(p.landZones) && p.landZones.length ? p.landZones : [[0, 25], [106, 150]],
+    };
+  }
+  /* 川の中心線 x（UIの riverX と同じ補間。生成時に陸の配置を水際から外すために使う） */
+  function riverCenterX(P, y) {
+    const pts = (P.river && P.river.pathX) || [[0, 47], [150, 33]];
+    if (y <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      if (y <= pts[i][0]) {
+        const y0 = pts[i - 1][0], x0 = pts[i - 1][1], y1 = pts[i][0], x1 = pts[i][1];
+        return x0 + (x1 - x0) * (y - y0) / (y1 - y0);
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+
+  /* オブジェクトの実効矩形。縮んだ状態（o.shrunk）の大きな物は、
+     根元（下端中央）を固定して shrinkScale 倍になった矩形を返す。
+     被覆率の判定は生成・検証・UIすべてこの矩形でそろえる */
+  function objRectOf(P, o) {
+    const r = rectOf(o.x, o.y, o.w, o.aspect);
+    if (!o.shrunk) return r;
+    const s = discoveryOf(P).shrinkScale;
+    const w2 = r.w * s, h2 = r.h * s;
+    return { x: r.x + (r.w - w2) / 2, y: r.y + (r.h - h2), w: w2, h: h2 };
+  }
+
+  /* 遮蔽物が「水の領域」にかかっているかの判定（v5の配置ルール）。
+     川: 矩形の縦スパンを5点サンプリングし、いずれかで中心線±waterHalfWidth の帯と
+         横方向に重なれば水上とみなす。
+     池: 矩形が陸地ゾーン（landZones）のいずれかに完全に収まらなければ水上とみなす。
+     森など水のないワールドでは常に false */
+  function objOnWater(P, world, x, y, w, aspect) {
+    const h = w / aspect;
+    if (world === "river") {
+      const HW = riverOf(P).waterHalfWidth;
+      for (let i = 0; i <= 4; i++) {
+        const yy = Math.min(Math.max(y + (h * i) / 4, 0), P.fieldH);
+        const cx = riverCenterX(P, yy);
+        if (x < cx + HW && x + w > cx - HW) return true;
+      }
+      return false;
+    }
+    if (world === "pond") {
+      const zones = pondOf(P).landZones;
+      return !zones.some(z => y >= z[0] - 0.01 && y + h <= z[1] + 0.01);
+    }
+    return false;
+  }
+
+  function pickTypes(P, sp, rnd) {
+    const allIds = P.types.map(t => t.id);
+    const used = new Set();
+    const picked = [];
+    const pairs = shuffle(P.kinGroups, rnd);
+    let pi = 0;
+    while (picked.length < sp.types) {
+      const remain = sp.types - picked.length;
+      if (remain >= 2 && pi < pairs.length && rnd() < sp.kinRate) {
+        const pair = pairs[pi++];
+        if (!used.has(pair[0]) && !used.has(pair[1])) {
+          pair.forEach(id => { used.add(id); picked.push(id); });
+          continue;
+        }
+      }
+      const rest = shuffle(allIds.filter(id => !used.has(id)), rnd);
+      if (!rest.length) break;
+      used.add(rest[0]); picked.push(rest[0]);
+    }
+    return picked;
+  }
+
+  function distributeCounts(sp, typeIds, rnd) {
+    const counts = typeIds.map(() => sp.perMin + Math.floor(rnd() * (sp.perMax - sp.perMin + 1)));
+    let sum = counts.reduce((a, b) => a + b, 0);
+    let guard = 0;
+    while (sum !== sp.total && guard++ < 500) {
+      const i = Math.floor(rnd() * counts.length);
+      if (sum < sp.total) { counts[i]++; sum++; }
+      else if (counts[i] > 2) { counts[i]--; sum--; }
+    }
+    return counts;
+  }
+
+  function generateStage(P, stageIdx, seed) {
+    const sp = P.stageParams[stageIdx];
+    const rnd = mulberry32(seed);
+    const W = P.fieldW, H = P.fieldH;
+    const world = sp.world || "forest";
+    const typeById = Object.fromEntries(P.types.map(t => [t.id, t]));
+    const objById = Object.fromEntries(P.objects.map(o => [o.id, o]));
+    const DISC = discoveryOf(P);
+    const RIV = riverOf(P);
+    const POND = pondOf(P);
+
+    /* --- 種類と個数（全ワールド共通） --- */
+    const typeIds = pickTypes(P, sp, rnd);
+    const counts = distributeCounts(sp, typeIds, rnd);
+    const quests = shuffle(typeIds.map((id, i) => ({ type: id, count: counts[i] })), rnd);
+    const totalMush = quests.reduce((a, q) => a + q.count, 0);
+    let specs = [];
+    quests.forEach(q => { for (let i = 0; i < q.count; i++) specs.push(q.type); });
+    specs = shuffle(specs, rnd);
+
+    /* --- 動的要素の切り分け ---
+       流れるキノコ（川）と亀の背のキノコ（池）は「常時または周期的に必ず到達可能」な
+       発見要素として扱い、陸上配置からは外す。どちらも全消し・お題の対象に含まれる */
+    const flow = [];
+    if (world === "river") {
+      const nFlow = Math.min(sp.flowing || 0, Math.max(0, specs.length - 4));
+      const allowed = (sp.vehicles && sp.vehicles.length) ? sp.vehicles : RIV.vehicles.map(v => v.id);
+      let vpool = RIV.vehicles.filter(v => allowed.indexOf(v.id) >= 0);
+      if (!vpool.length) vpool = RIV.vehicles;
+      const wsum = vpool.reduce((a, v) => a + (v.weight || 1), 0);
+      const sinkRate = sp.sinkRate != null ? sp.sinkRate : RIV.sinkRate;
+      for (let i = 0; i < nFlow; i++) {
+        let r = rnd() * wsum, vehicle = vpool[vpool.length - 1].id;
+        for (const v of vpool) { r -= (v.weight || 1); if (r < 0) { vehicle = v.id; break; } }
+        flow.push({ type: specs.pop(), vehicle, sinker: rnd() < sinkRate });
+      }
+    }
+    const turtles = [];
+    if (world === "pond") {
+      const wantT = sp.turtles != null ? sp.turtles : POND.turtleCount;
+      const nT = Math.min(wantT, Math.max(0, specs.length - 4));
+      for (let i = 0; i < nT; i++) turtles.push({ type: specs.pop() });
+    }
+
+    /* --- オブジェクト配置 --- */
+    const objIds = shuffle(P.objects.map(o => o.id), rnd);
+    // 木は必ず1本入れる（景観）。残りはランダム
+    const chosen = ["tree"];
+    for (const id of objIds) {
+      if (chosen.length >= sp.objects) break;
+      if (id !== "tree") chosen.push(id);
+    }
+    const objects = [];
+    for (const id of chosen) {
+      const def = objById[id];
+      let w = def.w * (0.9 + rnd() * 0.25);
+      let h = w / def.aspect;
+      if (world === "pond") {
+        // 池では矩形が陸地ゾーンに収まることが必須。どのゾーンにも高さが収まらない物は
+        // 一番高いゾーンに収まるよう少し小さくする（木など背の高い物）
+        const maxZoneH = Math.max.apply(null, POND.landZones.map(z => z[1] - z[0]));
+        if (h > maxZoneH - 1) { h = maxZoneH - 1; w = h * def.aspect; }
+      }
+      let x = 0, y = 0, ok = false;
+      for (let t = 0; t < 60 && !ok; t++) {
+        x = rnd() * (W - w);
+        if (world === "pond") {
+          // 池ステージの物は岸（陸地ゾーン）の中に矩形ごと収める
+          const fit = POND.landZones.filter(z => (z[1] - z[0]) >= h);
+          const zone = fit[Math.floor(rnd() * fit.length)];
+          const cy = zone[0] + h / 2 + rnd() * ((zone[1] - zone[0]) - h);
+          y = cy - h / 2;
+        } else if (world === "river") {
+          // 川ステージでは岸のどこにでも置けるよう、木も縦位置の制限を外す（森では従来通り上部）
+          y = 4 + rnd() * (H - h - 8);
+        } else {
+          y = id === "tree" ? rnd() * (H * 0.30) : 4 + rnd() * (H - h - 8);
+        }
+        ok = objects.every(o => {
+          const dx = (o.x + o.w / 2) - (x + w / 2), dy = (o.y + o.h / 2) - (y + h / 2);
+          return Math.hypot(dx, dy) > (o.w + w) * 0.42;
+        }) && !objOnWater(P, world, x, y, w, def.aspect);
+      }
+      if (world === "river" && objOnWater(P, world, x, y, w, def.aspect)) {
+        // サンプリングで水を避けきれなかった場合の押し出し。
+        // まず現在の y で「矩形の端が水の帯を越える位置」まで横に寄せ、
+        // それでも無理なら y を走査して水にかからない位置を探す（幅の広い木など）
+        const HW = RIV.waterHalfWidth;
+        const bandAt = yy => {
+          let mn = Infinity, mx = -Infinity;
+          for (let i = 0; i <= 4; i++) {
+            const cx2 = riverCenterX(P, Math.min(Math.max(yy + (h * i) / 4, 0), H));
+            if (cx2 < mn) mn = cx2;
+            if (cx2 > mx) mx = cx2;
+          }
+          return { leftX: mn - HW - w, rightX: mx + HW };
+        };
+        const tryAt = (yy, cand) => {
+          const nx = Math.min(Math.max(cand, 0), W - w);
+          return objOnWater(P, world, nx, yy, w, def.aspect) ? null : { x: nx, y: yy };
+        };
+        let placed = null;
+        {
+          const b = bandAt(y);
+          const preferLeft = (x + w / 2) < (b.leftX + w + b.rightX) / 2;
+          for (const cand of (preferLeft ? [b.leftX, b.rightX] : [b.rightX, b.leftX])) {
+            placed = tryAt(y, cand);
+            if (placed) break;
+          }
+        }
+        if (!placed) {
+          const ys = [];
+          for (let yy = 2; yy <= H - h - 2; yy += 3) ys.push(yy);
+          ys.sort((a, b) => Math.abs(a - y) - Math.abs(b - y));
+          for (const yy of ys) {
+            const b = bandAt(yy);
+            for (const cand of [b.leftX, b.rightX, 0, W - w]) {
+              placed = tryAt(yy, cand);
+              if (placed) break;
+            }
+            if (placed) break;
+          }
+        }
+        if (placed) { x = placed.x; y = placed.y; }
+      }
+      objects.push({ id, x, y, w, h, aspect: def.aspect, occluder: def.occluder, img: def.img, heavy: !!def.heavy, shrinkable: !!def.shrinkable, fixed: !!def.heavy });
+    }
+    const occluders = objects.filter(o => o.occluder);
+    /* 大きな物（heavy: 木・切り株・岩・丸太）は地面に根付いているので固定（ドラッグ不可）。
+       軽い物（茂み・落ち葉・シダ・花）は従来通りドラッグで動かせる。
+       v4のランダムな固定抽選（fixedObjectRate）はこの分類に統合して廃止した */
+    occluders.forEach(o => { o.fixed = !!o.heavy; });
+    const movableOcc = occluders.filter(o => !o.fixed);
+    const fixedOcc = occluders.filter(o => o.fixed);
+    /* 全隠れの受け手: 動かせる軽い物＋タップで縮む大きな物（木）。
+       縮まない大きな物（切り株・岩・丸太）の後ろには全隠れを作らない（半隠れ専用） */
+    const hideHosts = movableOcc.concat(occluders.filter(o => o.shrinkable));
+
+    /* --- キノコ配置（陸上分） --- */
+    const APP = appearanceOf(P);
+    const minWU = minWUnits(P);
+    const hideCount = Math.round(totalMush * sp.hideRate);
+    const halfRate = sp.halfHideRate != null ? sp.halfHideRate : DISC.halfHideRate;
+    const halfCount = Math.round(totalMush * halfRate);
+    const mushSpecs = specs;
+    const order = mushSpecs.map((type, i) => ({ type, i }));
+    /* 全隠れは「動かせる軽い物」か「タップで縮む大きな物（木）」がある場合のみ成立。
+       半隠れは大きな物（固定物）優先で割り当てる */
+    const hiddenSet = new Set();
+    const halfSet = new Set();
+    {
+      const idxs = shuffle(order.map(o => o.i), rnd);
+      let p = 0;
+      if (hideHosts.length) {
+        for (; p < Math.min(hideCount, idxs.length); p++) hiddenSet.add(idxs[p]);
+      }
+      if (occluders.length) {
+        for (let q = 0; q < halfCount && p + q < idxs.length; q++) halfSet.add(idxs[p + q]);
+      }
+    }
+
+    let cols = Math.ceil(Math.sqrt(totalMush / (H / W)));
+    let rows = Math.ceil(totalMush / cols);
+    if (world === "pond") { cols *= 2; rows *= 2; } // 池は岸のセルだけ使うので細かくする
+    const cellW = W / cols, cellH = H / rows;
+    let cells = shuffle(
+      Array.from({ length: cols * rows }, (_, i) => ({ cx: i % cols, cy: Math.floor(i / cols) })), rnd);
+    if (world === "pond") {
+      const zoned = cells.filter(c => {
+        const cy = (c.cy + 0.5) * cellH;
+        return POND.landZones.some(z => cy >= z[0] && cy <= z[1]);
+      });
+      if (zoned.length) cells = zoned;
+    }
+    let cellIdx = 0;
+
+    const mushrooms = [];
+    order.forEach((spec, k) => {
+      const def = typeById[spec.type];
+      const baseW = 11.5 + rnd() * 3;
+      const flip = rnd() < APP.flipRate;
+      let done = false;
+      if (hiddenSet.has(spec.i) && hideHosts.length) {
+        const occ = hideHosts[k % hideHosts.length];
+        const tier = pickTierIdx(P, rnd, (occ.y + occ.h / 2) / H);
+        let w = Math.max(baseW * APP.sizeTiers[tier], minWU);
+        const tilt = (rnd() * 2 - 1) * APP.tiltMaxDeg;
+        let placedHide = null;
+        if (occ.shrinkable) {
+          /* 縮む大きな物（木）の後ろ: 葉の部分（上部）に隠す。
+             「縮んだ後の矩形では被覆率0.45未満」の位置だけを採用し、
+             タップで縮めれば必ず姿が見えることを生成時点で保証する。
+             条件を満たす位置が見つからなければ通常配置へフォールバックする */
+          for (let t = 0; t < 16 && !placedHide; t++) {
+            const cx = occ.x + occ.w * (0.30 + rnd() * 0.4);
+            const cy = occ.y + occ.h * (0.13 + rnd() * 0.17);
+            const hh = w / def.aspect;
+            const x = Math.min(Math.max(cx - w / 2, 0), W - w);
+            const y = Math.min(Math.max(cy - hh / 2, 0), H - hh);
+            const mr = rectOf(x, y, w, def.aspect);
+            const covFull = overlapRatio(mr, rectOf(occ.x, occ.y, occ.w, occ.aspect));
+            const covShrunk = overlapRatio(mr, objRectOf(P,
+              { x: occ.x, y: occ.y, w: occ.w, aspect: occ.aspect, shrunk: true }));
+            if (covFull >= 0.6 && covShrunk < 0.45) placedHide = { x, y };
+          }
+        } else {
+          // 動かせる軽い物の中央付近に隠す（中心が遮蔽物内にあることを保証）
+          const cx = occ.x + occ.w * (0.35 + rnd() * 0.3);
+          const cy = occ.y + occ.h * (0.35 + rnd() * 0.3);
+          // 大きい段階だと遮蔽物からはみ出して被覆率が下がるため、
+          // 被覆率60%以上を保てるよう中心を保ったまま縮小する（下限は最小幅クランプ）
+          let x = 0, y = 0;
+          for (let s = 0; s < 12; s++) {
+            const hh = w / def.aspect;
+            x = Math.min(Math.max(cx - w / 2, 0), W - w);
+            y = Math.min(Math.max(cy - hh / 2, 0), H - hh);
+            const cov = overlapRatio(rectOf(x, y, w, def.aspect), rectOf(occ.x, occ.y, occ.w, occ.aspect));
+            if (cov >= 0.6 || w <= minWU + 0.001) break;
+            w *= 0.92;
+          }
+          placedHide = { x, y };
+        }
+        if (placedHide) {
+          mushrooms.push({ type: spec.type, x: placedHide.x, y: placedHide.y, w, h: w / def.aspect, aspect: def.aspect, img: def.img, hiddenBy: occ.id, tier, flip, tilt });
+          done = true;
+        }
+      } else if (halfSet.has(spec.i) && occluders.length) {
+        // 半隠れ: 固定物の端から体半分だけ出す。見えている部分でそのままタップ可能
+        const pool = fixedOcc.length ? fixedOcc : movableOcc;
+        const occ = pool[k % pool.length];
+        const tier = pickTierIdx(P, rnd, (occ.y + occ.h / 2) / H);
+        const w = Math.max(baseW * APP.sizeTiers[tier], minWU);
+        const h = w / def.aspect;
+        const tilt = (rnd() * 2 - 1) * APP.tiltMaxDeg;
+        let placedHalf = null;
+        for (let t = 0; t < 10 && !placedHalf; t++) {
+          const covT = DISC.halfHideCovMin + rnd() * (DISC.halfHideCovMax - DISC.halfHideCovMin);
+          const right = rnd() < 0.5;
+          let cx = right ? (occ.x + occ.w - w * covT + w / 2) : (occ.x + w * covT - w / 2);
+          let cy = occ.y + occ.h / 2 + (rnd() - 0.5) * Math.max(0, occ.h - h) * 0.5;
+          cx = Math.min(Math.max(cx, w / 2), W - w / 2);
+          cy = Math.min(Math.max(cy, h / 2), H - h / 2);
+          const x = cx - w / 2, y = cy - h / 2;
+          const cov = overlapRatio(rectOf(x, y, w, def.aspect), rectOf(occ.x, occ.y, occ.w, occ.aspect));
+          if (cov >= 0.35 && cov <= 0.65) placedHalf = { x, y };
+        }
+        if (placedHalf) {
+          mushrooms.push({ type: spec.type, x: placedHalf.x, y: placedHalf.y, w, h, aspect: def.aspect, img: def.img, hiddenBy: null, halfHiddenBy: occ.id, tier, flip, tilt });
+          done = true;
+        }
+        // 半隠れに失敗した場合は通常配置へフォールバック
+      }
+      if (!done) {
+        const cell = cells[cellIdx++ % cells.length];
+        // セルの縦位置で段階を選ぶ（下のセル=手前ほど大きい段階が出やすい）
+        const tier = pickTierIdx(P, rnd, (cell.cy + 0.5) / rows);
+        const w = Math.max(baseW * APP.sizeTiers[tier], minWU);
+        const h = w / def.aspect;
+        const tilt = (rnd() * 2 - 1) * APP.tiltMaxDeg;
+        let best = null;
+        for (let t = 0; t < 14; t++) {
+          const jx = (rnd() - 0.5) * cellW * (0.35 + sp.overlap * 1.6);
+          const jy = (rnd() - 0.5) * cellH * (0.35 + sp.overlap * 1.6);
+          const x = Math.min(Math.max(cell.cx * cellW + (cellW - w) / 2 + jx, 0), W - w);
+          const y = Math.min(Math.max(cell.cy * cellH + (cellH - h) / 2 + jy, 0), H - h);
+          const r = rectOf(x, y, w, def.aspect);
+          let worst = occluders.reduce((m, o) => Math.max(m, overlapRatio(r, o)), 0);
+          if (world === "river") {
+            // 川の流れの帯の中には置かない（川辺に生えている見え方にする）
+            const ccx = x + w / 2, ccy = y + h / 2;
+            if (Math.abs(ccx - riverCenterX(P, ccy)) < 13 + w * 0.25) worst = Math.max(worst, 0.95);
+          }
+          if (!best || worst < best.worst) best = { x, y, worst };
+          if (worst <= 0.3) break;
+        }
+        let px = best.x, py = best.y;
+        if (world === "river") {
+          const ccx = px + w / 2, ccy = py + h / 2;
+          const rcx = riverCenterX(P, ccy), need = 13 + w * 0.25;
+          if (Math.abs(ccx - rcx) < need) {
+            const dir = ccx < rcx ? -1 : 1;
+            px = Math.min(Math.max(rcx + dir * need - w / 2, 0), W - w);
+          }
+        }
+        mushrooms.push({ type: spec.type, x: px, y: py, w, h, aspect: def.aspect, img: def.img, hiddenBy: null, tier, flip, tilt });
+      }
+    });
+
+    /* --- キノコ同士の重なり（スタック） ---
+       チェーン状にのみ重ねる（循環なし）。coveredBy は「直接上にあるキノコ」の index。
+       段数は stackDepth まで。オブジェクト遮蔽中のキノコは対象外。 */
+    const stackRate = sp.stackRate || 0;
+    const maxDepth = sp.stackDepth || 2;
+    mushrooms.forEach(m => { m.coveredBy = null; });
+    if (stackRate > 0 && mushrooms.length >= 4) {
+      const underCount = Math.round(totalMush * stackRate);
+      const candidates = shuffle(
+        mushrooms.map((m, i) => i).filter(i => !mushrooms[i].hiddenBy && !mushrooms[i].halfHiddenBy), rnd);
+      // 大きさ段階の降順に並べ替える（安定ソートで同段階内はシャッフル順を維持）。
+      // チェーンはこの順に組むため、各リンクで「上（隠す側）の段階 ≧ 下の段階」が成り立ち、
+      // 小さいキノコが大きいキノコの上に乗って下を隠してしまう配置にならない
+      candidates.sort((a, b) => (mushrooms[b].tier || 0) - (mushrooms[a].tier || 0));
+      const used = new Set();
+      let placed = 0, si = 0;
+      while (placed < underCount && si < candidates.length) {
+        const topIdx = candidates[si++];
+        if (used.has(topIdx)) continue;
+        let depth = 2;
+        if (maxDepth >= 3 && rnd() < 0.45) depth = 3;
+        const chain = [topIdx];
+        for (let d = 1; d < depth && placed < underCount && si < candidates.length; d++) {
+          const u = candidates[si++];
+          if (used.has(u)) { d--; continue; }
+          chain.push(u); placed++;
+        }
+        if (chain.length < 2) { used.add(topIdx); continue; }
+        chain.forEach(i => used.add(i));
+        for (let d = 1; d < chain.length; d++) {
+          const m = mushrooms[chain[d]];
+          const cover = mushrooms[chain[d - 1]];
+          const off = 0.06 + rnd() * 0.30; // 中心ずれ: 小さいほど完全に隠れる
+          const ang = rnd() * Math.PI * 2;
+          const cx = cover.x + cover.w / 2 + Math.cos(ang) * cover.w * off;
+          const cy = cover.y + cover.h / 2 + Math.sin(ang) * cover.h * off;
+          m.x = Math.min(Math.max(cx - m.w / 2, 0), W - m.w);
+          m.y = Math.min(Math.max(cy - m.h / 2, 0), H - m.h);
+          m.coveredBy = chain[d - 1];
+        }
+        const baseZ = 10 + Math.floor(mushrooms[topIdx].y);
+        chain.forEach((idx, d) => { mushrooms[idx].z = baseZ + (chain.length - d); });
+      }
+    }
+    mushrooms.forEach(m => { if (m.z == null) m.z = 10 + Math.floor(m.y); });
+
+    /* --- 鳥に運ばれるキノコ（発見要素） ---
+       遮蔽されておらず、他のキノコの土台にもなっていない陸キノコを1体だけ抜く。
+       運搬中も全消し・お題の対象で、周期的に必ず画面を横切るので到達可能として扱う */
+    let carried = null;
+    if (stageIdx + 1 >= DISC.birdCarryMinStage) {
+      const freeIdx = mushrooms.map((m, i) => i).filter(i => {
+        const m = mushrooms[i];
+        return !m.hiddenBy && !m.halfHiddenBy && m.coveredBy == null &&
+          !mushrooms.some(o => o.coveredBy === i);
+      });
+      if (freeIdx.length) {
+        const ci = freeIdx[Math.floor(rnd() * freeIdx.length)];
+        carried = { type: mushrooms[ci].type };
+        mushrooms.splice(ci, 1);
+        mushrooms.forEach(m => { if (m.coveredBy != null && m.coveredBy > ci) m.coveredBy--; });
+      }
+    }
+
+    return { stageIdx, world, objects, mushrooms, quests, slots: sp.slots, flow, carried, turtles };
+  }
+
+  /* トレイ制約シミュレーション:
+     「合理的な手順」で最後まで処理できるかと、その過程で必要になる最大保管数を返す。
+     手順 = (1) 新しいお題が出たらトレイ内の同種を自動収穫
+            (2) 露出しているお題対象を優先して収穫
+            (3) お題対象が全部キノコに遮蔽されている場合のみ、その一番上の遮蔽キノコをトレイに入れて掘る
+     オブジェクト遮蔽は「物を動かす／タップで縮めれば常時解除可能」としてコストなしで扱う。
+     半隠れ（固定物の後ろ）は見えている部分でそのままタップ可能なので、同じく露出扱い。
+     動的要素（流れ・鳥の運搬・池の亀）は周期的に必ずタップ可能になるため露出扱いにする。
+     UI側の被覆率判定（45%未満は直接タップ可）より厳しめの近似なので、
+     ここで通れば実プレイでも解ける側に倒れる。 */
+  function simulateTray(P, gen, capacity) {
+    const mush = gen.mushrooms.map((m, i) => ({ type: m.type, coveredBy: m.coveredBy, tier: m.tier, gone: false, idx: i }));
+    /* 動的要素（流れるキノコ／鳥の運搬／池の亀の背）は、常時または周期的に必ず
+       タップ可能になるため、遮蔽なしの露出アイテムとして加える。
+       掘り出しの土台にはならないので、必要保管数の評価は陸上分だけで決まる */
+    (gen.flow || []).forEach(f => mush.push({ type: f.type, coveredBy: null, tier: 1, gone: false, idx: mush.length }));
+    if (gen.carried) mush.push({ type: gen.carried.type, coveredBy: null, tier: 1, gone: false, idx: mush.length });
+    (gen.turtles || []).forEach(t => mush.push({ type: t.type, coveredBy: null, tier: 1, gone: false, idx: mush.length }));
+    const slots = gen.slots;
+    const queue = gen.quests.map(q => ({ type: q.type, count: q.count }));
+    let active = queue.splice(0, slots);
+    const tray = [];
+    let maxTray = 0;
+    const left = () => mush.filter(m => !m.gone).length + tray.length;
+    const isTarget = m => active.some(q => q.type === m.type && q.count > 0);
+    // 直接の上が残っていれば遮蔽中。ただし上の段階が下より小さいリンクは隠さない（stackHides）。
+    // オブジェクト遮蔽は無料で解除可能とみなす
+    const exposed = m => m.coveredBy == null || mush[m.coveredBy].gone || !stackHides(mush[m.coveredBy], m);
+
+    let guard = 0;
+    while (left() > 0 && guard++ < 10000) {
+      // (1) トレイ自動収穫＋お題の前進
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const q of active) {
+          while (q.count > 0) {
+            const ti = tray.indexOf(q.type);
+            if (ti < 0) break;
+            tray.splice(ti, 1); q.count--; changed = true;
+          }
+        }
+        if (active.some(q => q.count <= 0)) {
+          active = active.filter(q => q.count > 0);
+          while (active.length < slots && queue.length) active.push(queue.shift());
+          changed = true;
+        }
+      }
+      if (left() === 0) break;
+      // (2) 露出しているお題対象を収穫
+      const target = mush.find(m => !m.gone && exposed(m) && isTarget(m));
+      if (target) {
+        target.gone = true;
+        active.find(q => q.type === target.type).count--;
+        continue;
+      }
+      // (3) 掘る: お題対象のチェーンをたどり、露出している一番上の遮蔽キノコをトレイへ
+      let dig = null;
+      for (const m of mush) {
+        if (m.gone || !isTarget(m)) continue;
+        let cur = m;
+        while (cur.coveredBy != null && !mush[cur.coveredBy].gone && stackHides(mush[cur.coveredBy], cur)) {
+          cur = mush[cur.coveredBy];
+          if (exposed(cur)) { dig = cur; break; }
+        }
+        if (dig) break;
+      }
+      if (!dig) return { ok: false, reason: "no move available", maxTray };
+      dig.gone = true;
+      tray.push(dig.type);
+      if (tray.length > maxTray) maxTray = tray.length;
+      if (tray.length > capacity) return { ok: false, reason: "tray overflow", maxTray };
+    }
+    return { ok: left() === 0, reason: left() === 0 ? "" : "stalled", maxTray };
+  }
+
+  /* 生成結果の検証: 解ける配置だけが生成されているかをチェックする。
+     - お題個数と実配置の一致（陸＋流れ＋亀＋運搬の合計で数える）
+     - 画面外にはみ出していない
+     - 見た目バリエーションが範囲内（段階・傾き・最小幅クランプ）
+     - オブジェクト遮蔽は中心が遮蔽物内にある（被覆率はスケール後の実サイズで評価）
+     - 全隠れは動かせる軽い物か、タップで縮む大きな物（木）の後ろだけ（縮めば必ず見える）。
+       半隠れは被覆率が目安レンジ内
+     - 大きな物（heavy）だけが固定され、川・池ではオブジェクトが水の領域にかかっていない
+     - 動的要素（流れの乗り物・沈む個体／鳥の運搬／池の亀）の構造が正しい
+     - スタックに循環がなく、段数が上限以内
+     - 到達可能性（上が空いた順に処理すれば全部たどり着けるか。
+       上の段階が下より小さいリンクは隠さないものとして扱う。
+       半隠れと動的要素は周期的に必ずタップ可能になるため到達可能として扱う）
+     - トレイ制約: 合理的な手順で必要保管数が枠数に収まるか（simulateTray） */
+  function validateStage(P, gen) {
+    const errors = [];
+    const sp = P.stageParams[gen.stageIdx];
+    const APP = appearanceOf(P);
+    const minWU = minWUnits(P);
+    const DISC = discoveryOf(P);
+    const RIV = riverOf(P);
+    const POND = pondOf(P);
+
+    const mush = gen.mushrooms;
+    const flow = gen.flow || [];
+    const turtles = gen.turtles || [];
+    /* 個数: 陸＋流れ＋亀＋運搬 の合計がお題合計＝ステージ総数と一致すること。
+       動的要素は「周期的に必ずタップ可能になる」ことを到達可能性の前提とする */
+    const dynCount = flow.length + turtles.length + (gen.carried ? 1 : 0);
+    const sum = gen.quests.reduce((a, q) => a + q.count, 0);
+    if (sum !== sp.total) errors.push("quest sum " + sum + " != total " + sp.total);
+    if (sum !== mush.length + dynCount)
+      errors.push("item count " + (mush.length + dynCount) + " != quest sum " + sum);
+    const perType = {};
+    mush.forEach(m => { perType[m.type] = (perType[m.type] || 0) + 1; });
+    flow.forEach(f => { perType[f.type] = (perType[f.type] || 0) + 1; });
+    turtles.forEach(t => { perType[t.type] = (perType[t.type] || 0) + 1; });
+    if (gen.carried) perType[gen.carried.type] = (perType[gen.carried.type] || 0) + 1;
+    gen.quests.forEach(q => {
+      if (perType[q.type] !== q.count) errors.push("count mismatch type=" + q.type);
+    });
+    /* ワールド別の構造チェック */
+    if (gen.world === "river") {
+      const wantFlow = Math.min(sp.flowing || 0, Math.max(0, sp.total - 4));
+      if (flow.length !== wantFlow) errors.push("flow count " + flow.length + " != " + wantFlow);
+      const allowed = (sp.vehicles && sp.vehicles.length) ? sp.vehicles : RIV.vehicles.map(v => v.id);
+      flow.forEach((f, i) => {
+        if (allowed.indexOf(f.vehicle) < 0) errors.push("bad vehicle flow=" + i + " " + f.vehicle);
+        if (typeof f.sinker !== "boolean") errors.push("bad sinker flow=" + i);
+      });
+    } else if (flow.length) {
+      errors.push("flow items in non-river world");
+    }
+    if (gen.world === "pond") {
+      const wantT = Math.min(sp.turtles != null ? sp.turtles : POND.turtleCount, Math.max(0, sp.total - 4));
+      if (turtles.length !== wantT) errors.push("turtle count " + turtles.length + " != " + wantT);
+    } else if (turtles.length) {
+      errors.push("turtle items in non-pond world");
+    }
+    if (gen.carried && gen.stageIdx + 1 < DISC.birdCarryMinStage)
+      errors.push("carried mushroom in early stage");
+    const objById = Object.fromEntries(gen.objects.map(o => [o.id, o]));
+    /* オブジェクトの分類・配置ルール（v5）:
+       - fixed は heavy 分類と一致すること（大きな物だけが固定される）
+       - 川・池では全オブジェクトが水の領域にかかっていないこと */
+    gen.objects.forEach((o, i) => {
+      if (!!o.fixed !== !!o.heavy) errors.push("fixed/heavy mismatch obj=" + i + " id=" + o.id);
+      if (objOnWater(P, gen.world, o.x, o.y, o.w, o.aspect))
+        errors.push("object on water obj=" + i + " id=" + o.id);
+    });
+    mush.forEach((m, i) => {
+      if (m.x < -0.01 || m.y < -0.01 || m.x + m.w > P.fieldW + 0.01 || m.y + m.h > P.fieldH + 0.01)
+        errors.push("out of bounds mush=" + i);
+      // 見た目バリエーションの妥当性（段階・傾き・最小幅クランプ）
+      if (m.tier == null || m.tier < 0 || m.tier >= APP.sizeTiers.length)
+        errors.push("bad tier mush=" + i + " tier=" + m.tier);
+      if (Math.abs(m.tilt || 0) > APP.tiltMaxDeg + 0.01)
+        errors.push("tilt too large mush=" + i + " tilt=" + (m.tilt || 0).toFixed(1));
+      if (m.w < minWU - 0.01)
+        errors.push("below min tap size mush=" + i + " w=" + m.w.toFixed(2) + " min=" + minWU.toFixed(2));
+      if (m.hiddenBy) {
+        const o = objById[m.hiddenBy];
+        if (!o || !o.occluder) errors.push("bad occluder mush=" + i);
+        else {
+          // 全隠れは「動かせる軽い物」か「タップで縮む大きな物（木）」の後ろだけ。
+          // 縮まない大きな物（切り株・岩・丸太）の後ろに全隠れを作ると二度と姿が見えない
+          if (o.fixed && !o.shrinkable) errors.push("fully hidden behind non-shrinkable fixed object mush=" + i);
+          if (o.shrinkable) {
+            // 縮んだ後の矩形では被覆率が0.45未満になること（タップで縮めれば必ず見える）
+            const covS = overlapRatio(rectOf(m.x, m.y, m.w, m.aspect),
+              objRectOf(P, { x: o.x, y: o.y, w: o.w, aspect: o.aspect, shrunk: true }));
+            if (covS >= 0.45) errors.push("not revealed by shrink mush=" + i + " covShrunk=" + covS.toFixed(2));
+          }
+          const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
+          if (cx < o.x || cx > o.x + o.w || cy < o.y || cy > o.y + o.h)
+            errors.push("hidden center outside occluder mush=" + i);
+          const cov = overlapRatio(rectOf(m.x, m.y, m.w, m.aspect), rectOf(o.x, o.y, o.w, o.aspect));
+          if (cov < 0.5) errors.push("object coverage too low mush=" + i + " cov=" + cov.toFixed(2));
+        }
+      }
+      if (m.halfHiddenBy) {
+        const o = objById[m.halfHiddenBy];
+        if (!o || !o.occluder) errors.push("bad half occluder mush=" + i);
+        else {
+          // 半隠れは被覆率が目安レンジ（生成0.35〜0.65、設計目安40〜60%）にあること。
+          // 見えている部分でそのままタップ可能なので、到達可能性は常に成立する
+          const cov = overlapRatio(rectOf(m.x, m.y, m.w, m.aspect), rectOf(o.x, o.y, o.w, o.aspect));
+          if (cov < 0.35 || cov > 0.65)
+            errors.push("half-hide coverage out of range mush=" + i + " cov=" + cov.toFixed(2));
+        }
+        if (m.hiddenBy) errors.push("both fully and half hidden mush=" + i);
+      }
+      if (m.coveredBy != null) {
+        if (m.coveredBy === i) errors.push("self cover mush=" + i);
+        if (m.hiddenBy) errors.push("both object-hidden and stacked mush=" + i);
+        if (m.halfHiddenBy) errors.push("both half-hidden and stacked mush=" + i);
+      }
+    });
+    // スタックの循環・段数
+    const maxChain = (sp.stackDepth || 2) - 1;
+    mush.forEach((m, i) => {
+      let d = 0, cur = i;
+      const seen = new Set();
+      while (mush[cur] && mush[cur].coveredBy != null) {
+        if (seen.has(cur)) { errors.push("cycle at mush=" + i); return; }
+        seen.add(cur); cur = mush[cur].coveredBy; d++;
+      }
+      if (d > maxChain) errors.push("chain too deep mush=" + i + " depth=" + d);
+    });
+    // 到達可能性シミュレーション（オブジェクト遮蔽は遮蔽物を動かす／縮めれば常に解除可能とみなす。
+    // キノコ遮蔽は「上のキノコが処理済み（収穫 or トレイ保管）」で解除されるとみなす。
+    // 上の段階が下より小さいリンクは隠さないので、その下は最初から到達可能として扱う）
+    const alive = new Set(mush.map((_, i) => i));
+    let progress = true;
+    while (alive.size && progress) {
+      progress = false;
+      for (const i of [...alive]) {
+        const m = mush[i];
+        if (m.coveredBy == null || !alive.has(m.coveredBy) || !stackHides(mush[m.coveredBy], m)) { alive.delete(i); progress = true; }
+      }
+    }
+    if (alive.size) errors.push("unreachable mushrooms: " + alive.size);
+    // トレイ制約シミュレーション
+    let maxTray = 0;
+    try {
+      const sim = simulateTray(P, gen, P.tray.capacity);
+      maxTray = sim.maxTray;
+      if (!sim.ok) errors.push("tray sim failed: " + sim.reason + " maxTray=" + sim.maxTray);
+    } catch (e) {
+      errors.push("tray sim exception: " + e.message);
+    }
+    return { ok: errors.length === 0, errors, maxTray };
+  }
+
+  /* 検証を通る配置が得られるまでシードを変えて再生成する（採用制） */
+  function generateValidStage(P, stageIdx, seed) {
+    for (let i = 0; i < 80; i++) {
+      const gen = generateStage(P, stageIdx, seed + i * 104729);
+      if (validateStage(P, gen).ok) return gen;
+    }
+    return null;
+  }
+
+  return { mulberry32, shuffle, generateStage, validateStage, generateValidStage, simulateTray, overlapRatio, rectOf, objRectOf, objOnWater, appearanceOf, minWUnits, pickTierIdx, stackHides, discoveryOf, riverOf, pondOf, riverCenterX };
+})();
+
+/* ============================================================
+   UI層（ブラウザのみ）
+   ============================================================ */
+if (typeof document !== "undefined") {
+  const P = JSON.parse(document.getElementById("game-params").textContent);
+  const field = document.getElementById("field");
+  const fieldWrap = document.getElementById("field-wrap");
+  const questsEl = document.getElementById("quests");
+  const trayEl = document.getElementById("tray");
+  const stageLabel = document.getElementById("stage-label");
+  const remainEl = document.getElementById("remain");
+  const bubble = document.getElementById("bubble");
+  const typeById = Object.fromEntries(P.types.map(t => [t.id, t]));
+  const STAGE_COUNT = P.stageParams.length;
+  const SAVE_KEY = "kinoko_unlocked_v3";
+  /* テスト用: true の間はクリア状況に関係なく全ステージへ移動できる。
+     進捗の保存自体は行うが、移動のロックには使わない。本番では false に戻す */
+  const UNLOCK_ALL = !!(P.test && P.test.unlockAllStages);
+
+  let stageIdx = 0;
+  let attempt = 0;
+  let unlocked = Math.min(STAGE_COUNT, Math.max(1, parseInt(localStorage.getItem(SAVE_KEY) || "1", 10)));
+  let S = null; // 現在のステージ状態
+
+  /* --- 簡易SE (WebAudio) --- */
+  let AC = null;
+  function beep(freq, t0, dur, type = "sine", vol = 0.12) {
+    if (!AC) return;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, AC.currentTime + t0);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + t0 + dur);
+    o.connect(g).connect(AC.destination);
+    o.start(AC.currentTime + t0); o.stop(AC.currentTime + t0 + dur);
+  }
+  const seCollect = () => { beep(880, 0, 0.12); beep(1318, 0.07, 0.18); };
+  const seStore = () => { beep(523, 0, 0.09, "sine", 0.09); beep(392, 0.06, 0.12, "sine", 0.08); };
+  const seWrong = () => beep(170, 0, 0.12, "triangle", 0.07);
+  const seQuest = () => { beep(1046, 0, 0.1); beep(1568, 0.08, 0.16); };
+  const seClear = () => { [523, 659, 784, 1046].forEach((f, i) => beep(f, i * 0.11, 0.22)); };
+  const seOver = () => { [392, 330, 262].forEach((f, i) => beep(f, i * 0.13, 0.2, "triangle", 0.1)); };
+  document.addEventListener("pointerdown", () => {
+    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
+    if (AC && AC.state === "suspended") AC.resume();
+  }, { passive: true });
+
+  function showBubble(text, ms) {
+    bubble.textContent = text;
+    bubble.classList.remove("hidden");
+    if (ms) setTimeout(() => bubble.classList.add("hidden"), ms);
+  }
+  function hideBubble() { bubble.classList.add("hidden"); }
+
+  /* フィールドを可視領域（ヘッダーとフッターの間）に 2:3 で収める */
+  function fitField() {
+    const r = fieldWrap.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return;
+    const w = Math.min(r.width, r.height * 2 / 3);
+    field.style.width = w + "px";
+    field.style.height = (w * 1.5) + "px";
+  }
+  window.addEventListener("resize", fitField);
+  window.addEventListener("orientationchange", () => setTimeout(fitField, 60));
+
+  function loadStage(idx) {
+    stageIdx = idx;
+    const sp = P.stageParams[idx];
+    const world = sp.world || "forest";
+    const seed = 1000 + idx * 7919 + attempt * 131;
+    const gen = GameCore.generateValidStage(P, idx, seed) || GameCore.generateStage(P, idx, seed);
+    S = {
+      gen, world,
+      mushrooms: gen.mushrooms.map((m, i) => ({ ...m, idx: i, collected: false, wasBlocked: false })),
+      objects: gen.objects.map((o, i) => ({ ...o, idx: i })),
+      questQueue: gen.quests.map(q => ({ ...q })),
+      active: [],
+      remaining: gen.quests.reduce((a, q) => a + q.count, 0),
+      tray: [],
+      trayCap: P.tray.capacity,
+      over: false, cleared: false,
+      trayHintShown: false,
+      fixedHintShown: false,
+      shrinkHintShown: false,
+      creatures: [],
+      flowQueue: (gen.flow || []).map(f => ({ ...f })),
+      flowItems: [],
+      lastSpawn: 0,
+      carried: gen.carried || null,
+      carryItem: null,
+      carryDone: false,
+      nextCarry: 0,
+      pondTurtles: [],
+    };
+    {
+      const D = P.discovery || {};
+      const fMin = D.birdCarryFirstDelayMin != null ? D.birdCarryFirstDelayMin : 5000;
+      const fMax = D.birdCarryFirstDelayMax != null ? D.birdCarryFirstDelayMax : 9000;
+      S.nextCarry = performance.now() + fMin + Math.random() * (fMax - fMin);
+    }
+    while (S.active.length < gen.slots && S.questQueue.length) S.active.push(S.questQueue.shift());
+    S.mushrooms.forEach(m => { m.wasBlocked = isBlocked(m); });
+    field.style.background = 'url("' + P.worlds[world].bg + '") center/cover no-repeat';
+    stageLabel.textContent = "ステージ " + (idx + 1) + " / " + STAGE_COUNT;
+    document.getElementById("prev-stage").disabled = idx <= 0;
+    document.getElementById("next-stage").disabled =
+      idx >= STAGE_COUNT - 1 || (!UNLOCK_ALL && idx + 1 >= unlocked);
+    document.getElementById("over-overlay").classList.add("hidden");
+    renderQuests();
+    renderTray();
+    renderField();
+    setupCreatures(true);
+    setupPondTurtles();
+    fitField();
+    updateRemain();
+    if (idx === 0 && attempt === 0) showBubble("お題のキノコを タップして 見つけてね！ちがうキノコは 下のトレイに はいるよ", 6000);
+    else if (idx === 1) showBubble("かくれたキノコは、まえのものを うごかすと 見つかるよ", 5000);
+    else if (idx === 2 && attempt === 0) showBubble("キノコの 下に キノコが かくれていることも あるよ。上のキノコを タップすると トレイに はいって 下が 出てくるよ", 6500);
+    else if (idx === 10) showBubble("かわの ほとりにも キノコが あるよ。さりげなく ながれてくる キノコにも 気づいてね", 6500);
+    else if (idx === 11) showBubble("しずむ キノコは まっていると うかんでくるよ。カメの せなかにも 気づいてね", 6000);
+    else if (idx === 12) showBubble("いけの カメが キノコを せおって およいでいるよ。うかんでいるときに タップ！", 6000);
+    else if (idx === 13) showBubble("木の うしろ、かわの なか、とりの あし…いろんな ところに かくれているよ", 6000);
+    else hideBubble();
+  }
+
+  function renderQuests() {
+    questsEl.innerHTML = "";
+    S.active.forEach((q, i) => {
+      const card = document.createElement("div");
+      card.className = "quest-card"; card.id = "quest-" + i;
+      const img = document.createElement("img");
+      img.src = typeById[q.type].img; img.alt = typeById[q.type].name;
+      const cnt = document.createElement("div");
+      cnt.className = "cnt"; cnt.textContent = "×" + q.count;
+      card.appendChild(img); card.appendChild(cnt);
+      questsEl.appendChild(card);
+    });
+  }
+
+  function renderTray() {
+    trayEl.innerHTML = "";
+    for (let i = 0; i < S.trayCap; i++) {
+      const slot = document.createElement("div");
+      slot.className = "tray-slot" + (S.tray[i] ? " filled" : "");
+      if (S.tray[i]) {
+        const img = document.createElement("img");
+        img.src = S.tray[i].img; img.alt = "";
+        slot.appendChild(img);
+      }
+      trayEl.appendChild(slot);
+    }
+  }
+
+  function elPos(el, x, y, w) {
+    el.style.left = x + "%";
+    el.style.top = (y / (P.fieldH / P.fieldW)) + "%";
+    el.style.width = w + "%";
+  }
+
+  function renderField() {
+    field.querySelectorAll(".mush,.obj,.sparkle,.flow-item,.fx,.carry-item,.pond-turtle").forEach(e => e.remove());
+    // キノコ
+    S.mushrooms.forEach(m => {
+      const el = document.createElement("div");
+      el.className = "mush"; el.id = "mush-" + m.idx;
+      elPos(el, m.x, m.y, m.w);
+      el.style.zIndex = m.z != null ? m.z : 10 + Math.floor(m.y);
+      // 反転・傾きは内側ラッパーに持たせ、外側のアニメーション（collect等）と競合させない
+      el.innerHTML = '<div class="mush-in" style="transform:rotate(' + (m.tilt || 0).toFixed(1) + 'deg) scaleX(' + (m.flip ? -1 : 1) + ')"><img src="' + m.img + '" alt=""></div>';
+      attachMushHandlers(el, m);
+      field.appendChild(el);
+      m.el = el;
+    });
+    // オブジェクト（大きな物＝固定物は根元の岩・草で見分けられるようにする）
+    S.objects.forEach(o => {
+      const el = document.createElement("div");
+      el.className = "obj" + (o.fixed ? " fixed" : "") + (o.shrinkable ? " shrinkable" : ""); el.id = "obj-" + o.idx;
+      elPos(el, o.x, o.y, o.w);
+      el.style.zIndex = 100 + Math.floor(o.y);
+      el.innerHTML = '<img src="' + o.img + '" alt="">' +
+        (o.fixed ? '<div class="fixed-base">🪨🌿</div>' : '');
+      attachObjHandlers(el, o);
+      field.appendChild(el);
+      o.el = el;
+    });
+    // 隠し・半隠れキノコは遮蔽物より必ず下に（半隠れは見えている部分がタップできる）
+    S.mushrooms.forEach(m => {
+      const occId = m.hiddenBy || m.halfHiddenBy;
+      if (occId) {
+        const occ = S.objects.find(o => o.id === occId);
+        if (occ && occ.el) m.el.style.zIndex = parseInt(occ.el.style.zIndex, 10) - 1;
+      }
+    });
+  }
+
+  function coverageOf(m) {
+    if (!m.hiddenBy) return 0;
+    const occ = S.objects.find(o => o.id === m.hiddenBy);
+    if (!occ) return 0;
+    // 大きな物が縮んでいる間は縮んだ後の矩形で被覆率を測る（縮めば隠れキノコが見える）
+    return GameCore.overlapRatio(
+      GameCore.rectOf(m.x, m.y, m.w, m.aspect),
+      GameCore.objRectOf(P, occ));
+  }
+
+  /* 上のキノコによる被覆率（収穫・保管済みなら0）。
+     上の大きさ段階が下より小さい場合は隠さない（被覆率0＝見えたままタップ可能）。
+     被覆率はスケール後の実サイズで評価する */
+  function mushCoverage(m) {
+    if (m.coveredBy == null) return 0;
+    const cov = S.mushrooms[m.coveredBy];
+    if (!cov || cov.collected) return 0;
+    if (!GameCore.stackHides(cov, m)) return 0;
+    return GameCore.overlapRatio(
+      GameCore.rectOf(m.x, m.y, m.w, m.aspect),
+      GameCore.rectOf(cov.x, cov.y, cov.w, cov.aspect));
+  }
+
+  /* 遮蔽されているか（オブジェクト遮蔽 or キノコ重なり、被覆率45%以上） */
+  function isBlocked(m) {
+    if (!m || m.collected) return false;
+    if (m.hiddenBy && coverageOf(m) >= 0.45) return true;
+    if (m.coveredBy != null && mushCoverage(m) >= 0.45) return true;
+    return false;
+  }
+
+  /* mを隠している「今さわれる一番上」の遮蔽者を返す {type:'obj'|'mush', ref} */
+  function actionableBlocker(m) {
+    if (m.coveredBy != null && mushCoverage(m) >= 0.45) {
+      const cov = S.mushrooms[m.coveredBy];
+      if (cov && isBlocked(cov)) return actionableBlocker(cov);
+      if (cov) return { type: "mush", ref: cov };
+    }
+    if (m.hiddenBy && coverageOf(m) >= 0.45) {
+      const occ = S.objects.find(o => o.id === m.hiddenBy);
+      if (occ) return { type: "obj", ref: occ };
+    }
+    return null;
+  }
+
+  function shakeEl(el) {
+    if (!el) return;
+    el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
+  }
+
+  function checkReveals() {
+    if (!S) return;
+    S.mushrooms.forEach(m => {
+      if (m.collected) return;
+      const blocked = isBlocked(m);
+      if (m.wasBlocked && !blocked) {
+        m.el.classList.remove("reveal-pop"); void m.el.offsetWidth;
+        m.el.classList.add("reveal-pop");
+        sparkleAt(m.x + m.w / 2, m.y + m.h / 2);
+      }
+      m.wasBlocked = blocked;
+    });
+  }
+
+  function sparkleAt(x, y) {
+    for (let i = 0; i < 6; i++) {
+      const s = document.createElement("div");
+      s.className = "sparkle"; s.textContent = "✦";
+      s.style.left = (x / P.fieldW * 100) + "%";
+      s.style.top = (y / P.fieldH * 100) + "%";
+      s.style.setProperty("--dx", (Math.random() * 56 - 28) + "px");
+      s.style.setProperty("--dy", (Math.random() * -46 - 6) + "px");
+      field.appendChild(s);
+      setTimeout(() => s.remove(), 650);
+    }
+  }
+
+  function updateRemain() {
+    remainEl.textContent = "あと " + S.remaining + " こ";
+  }
+
+  /* --- お題の進行（収穫・トレイ自動収穫・お題の前進） --- */
+
+  /* トレイ内の同種を自動収穫し、完了したお題を外して次を出す。安定するまで繰り返す */
+  function settleQuests() {
+    let autoCollected = 0;
+    let again = true, guard = 0;
+    while (again && guard++ < 100) {
+      again = false;
+      for (const q of S.active) {
+        while (q.count > 0) {
+          const ti = S.tray.findIndex(t => t.type === q.type);
+          if (ti < 0) break;
+          S.tray.splice(ti, 1);
+          q.count--; S.remaining--; autoCollected++;
+          again = true;
+        }
+      }
+      if (S.active.some(q => q.count <= 0)) {
+        S.active = S.active.filter(q => q.count > 0);
+        while (S.active.length < S.gen.slots && S.questQueue.length)
+          S.active.push(S.questQueue.shift());
+        again = true;
+      }
+    }
+    renderTray();
+    renderQuests();
+    updateRemain();
+    if (autoCollected > 0) {
+      seCollect();
+      const r = trayEl.getBoundingClientRect(), fr = field.getBoundingClientRect();
+      sparkleAt((r.left + r.width / 2 - fr.left) / fr.width * P.fieldW, P.fieldH - 4);
+    }
+  }
+
+  /* 収穫の共通処理: type のキノコが1個収穫された */
+  function harvest(type) {
+    S.remaining--;
+    const qi = S.active.findIndex(q => q.type === type);
+    if (qi >= 0) {
+      const q = S.active[qi];
+      q.count--;
+      const card = document.getElementById("quest-" + qi);
+      if (q.count > 0) {
+        if (card) {
+          const cnt = card.querySelector(".cnt");
+          cnt.textContent = "×" + q.count;
+          cnt.classList.remove("pop"); void cnt.offsetWidth; cnt.classList.add("pop");
+        }
+        settleQuests();
+      } else if (card) {
+        card.classList.add("done");
+        seQuest();
+        updateRemain();
+        setTimeout(() => { settleQuests(); checkClear(); }, 430);
+        return;
+      } else {
+        settleQuests();
+      }
+    }
+    updateRemain();
+    checkClear();
+  }
+
+  function checkClear() {
+    if (S && S.remaining <= 0 && !S.cleared && !S.over) {
+      S.cleared = true;
+      setTimeout(showClear, 550);
+    }
+  }
+
+  /* --- 保管トレイ --- */
+  function storeToTray(type, img, srcEl) {
+    if (!S || S.over) return;
+    const r1 = srcEl ? srcEl.getBoundingClientRect() : null;
+    S.tray.push({ type, img });
+    renderTray();
+    const slot = trayEl.children[S.tray.length - 1];
+    if (slot) slot.classList.add("popin");
+    if (r1 && slot) flyGhost(img, r1, slot.getBoundingClientRect());
+    seStore();
+    if (stageIdx === 0 && !S.trayHintShown) {
+      S.trayHintShown = true;
+      showBubble("トレイに しまったよ。いっぱいに なると ゲームオーバー！", 4200);
+    }
+    if (S.tray.length >= S.trayCap) {
+      S.over = true;
+      setTimeout(showGameOver, 560);
+    }
+  }
+
+  function flyGhost(img, r1, r2) {
+    const g = document.createElement("img");
+    g.src = img; g.className = "ghost"; g.alt = "";
+    g.style.left = r1.left + "px"; g.style.top = r1.top + "px";
+    g.style.width = r1.width + "px"; g.style.height = r1.height + "px";
+    document.body.appendChild(g);
+    requestAnimationFrame(() => {
+      g.style.left = (r2.left + r2.width / 2 - r1.width * 0.18) + "px";
+      g.style.top = (r2.top + r2.height / 2 - r1.height * 0.18) + "px";
+      g.style.width = (r1.width * 0.36) + "px";
+      g.style.height = (r1.height * 0.36) + "px";
+      g.style.opacity = "0.85";
+    });
+    setTimeout(() => g.remove(), 500);
+  }
+
+  /* --- 森ステージ: キノコのタップ --- */
+  function attachMushHandlers(el, m) {
+    let sx = 0, sy = 0, st = 0;
+    el.addEventListener("pointerdown", e => {
+      sx = e.clientX; sy = e.clientY; st = Date.now();
+      e.preventDefault();
+    });
+    el.addEventListener("pointerup", e => {
+      const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+      if (moved < 12 && Date.now() - st < 500) tapMushroom(m);
+    });
+    el.addEventListener("contextmenu", e => e.preventDefault());
+  }
+
+  function tapMushroom(m) {
+    if (m.collected || !S || S.over || S.cleared) return;
+    hideBubble();
+    if (isBlocked(m)) {
+      // まだ隠れている: 遮蔽者（物 or 上のキノコ）を揺らして気づかせる
+      const b = actionableBlocker(m);
+      if (b) shakeEl(b.ref.el);
+      seWrong();
+      return;
+    }
+    const qi = S.active.findIndex(q => q.type === m.type);
+    if (qi >= 0) {
+      // 収穫
+      m.collected = true;
+      m.el.classList.add("collected");
+      sparkleAt(m.x + m.w / 2, m.y + m.h / 2);
+      seCollect();
+      const el = m.el;
+      setTimeout(() => el.remove(), 300);
+      harvest(m.type);
+    } else {
+      // お題でないキノコは保管トレイへ（任意移動はできない）
+      m.collected = true;
+      storeToTray(m.type, m.img, m.el);
+      m.el.remove();
+    }
+    checkReveals();
+  }
+
+  /* --- 背景オブジェクト（軽い物はタップ／ドラッグ。大きな物は固定で、
+         縮む部分がある物（木）はタップで縮小／復元、それ以外は揺れるだけ） --- */
+  function attachObjHandlers(el, o) {
+    if (o.fixed) {
+      let sx = 0, sy = 0, st = 0;
+      el.addEventListener("pointerdown", e => {
+        sx = e.clientX; sy = e.clientY; st = Date.now();
+        e.preventDefault();
+      });
+      el.addEventListener("pointerup", e => {
+        const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+        if (moved < 12 && Date.now() - st < 500) {
+          if (o.shrinkable) {
+            // 縮む大きな物: 要素の箱ごと根元を固定して縮める。
+            // 箱が小さくなるので、後ろにいたキノコがそのままタップできるようになる
+            o.shrunk = !o.shrunk;
+            const r = GameCore.objRectOf(P, o);
+            el.style.transition = "left .3s ease, top .3s ease, width .3s ease";
+            elPos(el, r.x, r.y, r.w);
+            setTimeout(() => { el.style.transition = ""; }, 330);
+            if (o.shrunk) { beep(740, 0, 0.07, "sine", 0.08); beep(988, 0.05, 0.1, "sine", 0.07); }
+            else { beep(988, 0, 0.07, "sine", 0.07); beep(740, 0.05, 0.1, "sine", 0.08); }
+            if (S && !S.shrinkHintShown) {
+              S.shrinkHintShown = true;
+              showBubble(o.shrunk
+                ? "木が 小さくなったよ。うしろを 見てみてね"
+                : "木は タップで 小さく なるよ", 3500);
+            }
+            checkReveals();
+          } else {
+            // 縮む部分のない大きな物: ドラッグしてもタップしても動かない。小さく揺れて「うごかない」を返す
+            shakeEl(el);
+            seWrong();
+            if (S && !S.fixedHintShown) {
+              S.fixedHintShown = true;
+              showBubble("これは うごかないよ。はんぶん 見えている キノコは そのまま タップできるよ", 4200);
+            }
+          }
+        }
+      });
+      el.addEventListener("contextmenu", e => e.preventDefault());
+      return;
+    }
+    let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0, moved = false;
+    el.addEventListener("pointerdown", e => {
+      dragging = true; moved = false;
+      startX = e.clientX; startY = e.clientY; origX = o.x; origY = o.y;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add("dragging");
+      e.preventDefault();
+    });
+    el.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      const fr = field.getBoundingClientRect();
+      const dx = (e.clientX - startX) / fr.width * P.fieldW;
+      const dy = (e.clientY - startY) / fr.height * P.fieldH;
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 9) moved = true;
+      if (!moved) return;
+      o.x = Math.min(Math.max(origX + dx, -o.w * 0.25), P.fieldW - o.w * 0.75);
+      o.y = Math.min(Math.max(origY + dy, -o.h * 0.25), P.fieldH - o.h * 0.75);
+      elPos(el, o.x, o.y, o.w);
+      checkReveals();
+    });
+    const endDrag = e => {
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove("dragging");
+      if (!moved) {
+        // タップ = 少しずらす（ナッジ）
+        const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+        const ang = Math.atan2(cy - P.fieldH / 2, cx - P.fieldW / 2) + (Math.random() - 0.5);
+        const dist = 8 + Math.random() * 4;
+        o.x = Math.min(Math.max(o.x + Math.cos(ang) * dist, 0), P.fieldW - o.w);
+        o.y = Math.min(Math.max(o.y + Math.sin(ang) * dist * 0.7, 0), P.fieldH - o.h);
+        el.style.transition = "left .25s ease, top .25s ease";
+        elPos(el, o.x, o.y, o.w);
+        setTimeout(() => { el.style.transition = ""; checkReveals(); }, 260);
+      } else {
+        checkReveals();
+      }
+      hideBubble();
+    };
+    el.addEventListener("pointerup", endDrag);
+    el.addEventListener("pointercancel", endDrag);
+    el.addEventListener("contextmenu", e => e.preventDefault());
+  }
+
+  /* --- 川ステージ: 流れるキノコ --- */
+  function riverX(y) {
+    const pts = P.river.pathX;
+    if (y <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      if (y <= pts[i][0]) {
+        const [y0, x0] = pts[i - 1], [y1, x1] = pts[i];
+        return x0 + (x1 - x0) * (y - y0) / (y1 - y0);
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+
+  function spawnFlowItem() {
+    const entry = S.flowQueue.shift();
+    const type = entry.type;
+    const def = typeById[type];
+    // 流れるキノコにも見た目バリエーション（大きさ段階・反転・控えめな傾き）を適用。
+    // 乗り物（葉・丸太・亀）はアイテム幅に対する割合指定なので、キノコのスケールに追随する
+    const APP = GameCore.appearanceOf(P);
+    const RIV = GameCore.riverOf(P);
+    const tier = Math.floor(Math.random() * APP.sizeTiers.length);
+    const w = Math.max(12.5 * APP.sizeTiers[tier], GameCore.minWUnits(P));
+    const vdef = RIV.vehicles.find(v => v.id === entry.vehicle) || RIV.vehicles[0];
+    const it = {
+      entry, type, img: def.img, w, h: w / def.aspect, tier,
+      flip: Math.random() < APP.flipRate,
+      tilt: (Math.random() * 2 - 1) * APP.riverTiltMaxDeg,
+      t: 0, xoff: (Math.random() - 0.5) * 7, ph: Math.random() * 6.28, gone: false, cx: 0, cy: -8,
+      // 沈む個体: 浮上→水没を繰り返す。水没中は半透明でタップ不可
+      sinker: !!entry.sinker, sunk: false, phaseMs: 0,
+      upMs: RIV.sinkUpMin + Math.random() * (RIV.sinkUpMax - RIV.sinkUpMin),
+      downMs: RIV.sinkDownMin + Math.random() * (RIV.sinkDownMax - RIV.sinkDownMin),
+    };
+    const el = document.createElement("div");
+    el.className = "flow-item";
+    el.style.width = w + "%";
+    el.style.zIndex = 50;
+    el.innerHTML = '<div class="flow-in"><img class="vehicle" src="' + vdef.img + '" alt="">' +
+      '<img class="fmush" src="' + def.img + '" alt=""></div>';
+    el.querySelector(".vehicle").style.width = (vdef.wMul * 100) + "%";
+    el.querySelector(".fmush").style.transform = it.flip ? "scaleX(-1)" : "none";
+    let sx = 0, sy = 0, st = 0;
+    el.addEventListener("pointerdown", e => {
+      sx = e.clientX; sy = e.clientY; st = Date.now();
+      e.preventDefault();
+    });
+    el.addEventListener("pointerup", e => {
+      const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+      if (moved < 14 && Date.now() - st < 600) tapFlowItem(it);
+    });
+    el.addEventListener("contextmenu", e => e.preventDefault());
+    it.el = el;
+    field.appendChild(el);
+    S.flowItems.push(it);
+    positionFlowItem(it);
+  }
+
+  function positionFlowItem(it) {
+    it.cy = -8 + it.t * 166;
+    it.cx = riverX(Math.min(Math.max(it.cy, 0), P.fieldH)) + it.xoff;
+    it.el.style.left = (it.cx - it.w / 2) + "%";
+    it.el.style.top = ((it.cy - it.h / 2) / (P.fieldH / P.fieldW)) + "%";
+    it.el.style.transform = "rotate(" + (it.tilt + Math.sin(it.ph + it.t * 9) * 5) + "deg)";
+  }
+
+  function updateRiver(ts, dt) {
+    if (S.flowQueue.length && S.flowItems.length < P.river.maxOnScreen &&
+        ts - S.lastSpawn > P.river.spawnInterval) {
+      S.lastSpawn = ts;
+      spawnFlowItem();
+    }
+    const sp = P.stageParams[stageIdx];
+    const speed = sp.flowSpeed || P.river.flowSpeed;
+    for (const it of S.flowItems.slice()) {
+      if (it.gone) continue;
+      // 沈む個体は浮上／水没を繰り返す（必ず浮き上がるので詰みにはならない）
+      if (it.sinker) {
+        it.phaseMs += dt * 1000;
+        if (!it.sunk && it.phaseMs > it.upMs) {
+          it.sunk = true; it.phaseMs = 0; it.el.classList.add("sunk");
+        } else if (it.sunk && it.phaseMs > it.downMs) {
+          it.sunk = false; it.phaseMs = 0; it.el.classList.remove("sunk");
+        }
+      }
+      it.t += dt * speed / 166;
+      if (it.t > 1.04) {
+        // 取り逃がし: ペナルティなしで上流から再び流れてくる（乗り物・沈む属性ごと戻す）
+        it.gone = true;
+        it.el.remove();
+        S.flowItems = S.flowItems.filter(x => x !== it);
+        if (!S.cleared) S.flowQueue.push(it.entry);
+      } else {
+        positionFlowItem(it);
+      }
+    }
+  }
+
+  function tapFlowItem(it) {
+    if (it.gone || it.sunk || !S || S.over || S.cleared) return;
+    hideBubble();
+    const qi = S.active.findIndex(q => q.type === it.type);
+    it.gone = true;
+    S.flowItems = S.flowItems.filter(x => x !== it);
+    if (qi >= 0) {
+      it.el.classList.add("collected");
+      sparkleAt(it.cx, it.cy);
+      seCollect();
+      const el = it.el;
+      setTimeout(() => el.remove(), 300);
+      harvest(it.type);
+    } else {
+      storeToTray(it.type, it.img, it.el);
+      it.el.remove();
+    }
+  }
+
+  /* --- 鳥に運ばれるキノコ（発見要素） ---
+     環境アニメーションの鳥とは別扱いで、こちらは全消しの対象物。
+     横切るたびにタップのチャンスがあり、逃しても一定時間後にまた運んでくる */
+  function spawnCarryItem() {
+    const type = S.carried.type;
+    const def = typeById[type];
+    const APP = GameCore.appearanceOf(P);
+    const tier = Math.floor(Math.random() * APP.sizeTiers.length);
+    const mw = Math.max(13 * APP.sizeTiers[tier], GameCore.minWUnits(P));
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const it = {
+      type, img: def.img, dir, gone: false,
+      x: dir > 0 ? -20 : 104, y: 9 + Math.random() * 7, ph: Math.random() * 6.28,
+    };
+    const el = document.createElement("div");
+    el.className = "carry-item";
+    el.style.width = "17%";
+    el.style.zIndex = 320;
+    el.innerHTML = '<img class="cbird" src="' + P.fx.bird.img + '" alt="" style="transform:scaleX(' + dir + ')">' +
+      '<img class="cmush" src="' + def.img + '" alt="" style="width:' + (mw / 17 * 100).toFixed(0) + '%">';
+    let sx = 0, sy = 0, st = 0;
+    el.addEventListener("pointerdown", e => {
+      sx = e.clientX; sy = e.clientY; st = Date.now();
+      e.preventDefault();
+    });
+    el.addEventListener("pointerup", e => {
+      const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+      if (moved < 14 && Date.now() - st < 600) tapCarryItem(it);
+    });
+    el.addEventListener("contextmenu", e => e.preventDefault());
+    it.el = el;
+    field.appendChild(el);
+    S.carryItem = it;
+    positionCarryItem(it);
+  }
+
+  function positionCarryItem(it) {
+    it.el.style.left = it.x + "%";
+    it.el.style.top = ((it.y + Math.sin(it.ph + performance.now() / 380) * 1.2) / (P.fieldH / P.fieldW)) + "%";
+  }
+
+  function updateCarry(ts, dt) {
+    if (!S || !S.carried || S.carryDone || S.cleared || S.over) return;
+    const D = P.discovery || {};
+    if (!S.carryItem) {
+      if (ts >= S.nextCarry) spawnCarryItem();
+      return;
+    }
+    const it = S.carryItem;
+    it.x += it.dir * dt * (D.birdCarrySpeed || 16);
+    if (it.x < -22 || it.x > 108) {
+      // 逃した: 一定時間後にまた運んでくる
+      it.el.remove();
+      S.carryItem = null;
+      const mn = D.birdCarryIntervalMin || 15000, mx = D.birdCarryIntervalMax || 30000;
+      S.nextCarry = ts + mn + Math.random() * (mx - mn);
+      return;
+    }
+    positionCarryItem(it);
+  }
+
+  function tapCarryItem(it) {
+    if (it.gone || !S || S.over || S.cleared) return;
+    hideBubble();
+    it.gone = true;
+    S.carryItem = null;
+    S.carryDone = true;
+    const qi = S.active.findIndex(q => q.type === it.type);
+    if (qi >= 0) {
+      it.el.classList.add("collected");
+      sparkleAt(it.x + 8.5, it.y + 5);
+      seCollect();
+      const el = it.el;
+      setTimeout(() => el.remove(), 300);
+      harvest(it.type);
+    } else {
+      storeToTray(it.type, it.img, it.el);
+      it.el.remove();
+    }
+  }
+
+  /* --- 池ステージ: キノコを背負って泳ぐ亀 ---
+     ウェイポイントをゆっくり周回し、浮上／水没を繰り返す。
+     水没中は背のキノコもタップ不可。必ず浮き上がるので詰みにはならない */
+  function setupPondTurtles() {
+    S.pondTurtles = [];
+    if (!S || S.world !== "pond" || !S.gen.turtles) return;
+    const PD = GameCore.pondOf(P);
+    S.gen.turtles.forEach((t, i) => {
+      const def = typeById[t.type];
+      const el = document.createElement("div");
+      el.className = "pond-turtle";
+      el.style.width = PD.turtleW + "%";
+      el.style.zIndex = 60;
+      el.innerHTML = '<div class="tin"><img class="timg" src="' + P.fx.turtle.img + '" alt="">' +
+        '<img class="tmush" src="' + def.img + '" alt=""></div>';
+      const it = {
+        type: t.type, img: def.img, el, has: true,
+        seg: (i * 2) % PD.path.length, prog: Math.random() * 0.8,
+        x: 0, y: 0, sunk: false, phaseMs: 0,
+        upMs: PD.sinkUpMin + Math.random() * (PD.sinkUpMax - PD.sinkUpMin),
+        downMs: PD.sinkDownMin + Math.random() * (PD.sinkDownMax - PD.sinkDownMin),
+      };
+      let sx = 0, sy = 0, st = 0;
+      el.addEventListener("pointerdown", e => {
+        sx = e.clientX; sy = e.clientY; st = Date.now();
+        e.preventDefault();
+      });
+      el.addEventListener("pointerup", e => {
+        const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+        if (moved < 14 && Date.now() - st < 600) tapPondTurtle(it);
+      });
+      el.addEventListener("contextmenu", e => e.preventDefault());
+      field.appendChild(el);
+      S.pondTurtles.push(it);
+      positionPondTurtle(it, PD);
+    });
+  }
+
+  function pondPoint(PD, seg, prog) {
+    const a = PD.path[seg % PD.path.length];
+    const b = PD.path[(seg + 1) % PD.path.length];
+    return { y: a[0] + (b[0] - a[0]) * prog, x: a[1] + (b[1] - a[1]) * prog, dx: b[1] - a[1] };
+  }
+
+  function positionPondTurtle(it, PD) {
+    const pos = pondPoint(PD, it.seg, it.prog);
+    it.x = pos.x; it.y = pos.y;
+    const w = PD.turtleW, h = w / P.fx.turtle.aspect;
+    it.el.style.left = (pos.x - w / 2) + "%";
+    it.el.style.top = ((pos.y - h / 2) / (P.fieldH / P.fieldW)) + "%";
+    it.el.querySelector(".timg").style.transform = pos.dx < 0 ? "scaleX(-1)" : "none";
+  }
+
+  function updatePond(ts, dt) {
+    if (!S || !S.pondTurtles) return;
+    const PD = GameCore.pondOf(P);
+    for (const it of S.pondTurtles) {
+      // 浮上／水没サイクル（必ず浮き上がる）
+      it.phaseMs += dt * 1000;
+      if (!it.sunk && it.phaseMs > it.upMs) {
+        it.sunk = true; it.phaseMs = 0; it.el.classList.add("sunk");
+      } else if (it.sunk && it.phaseMs > it.downMs) {
+        it.sunk = false; it.phaseMs = 0; it.el.classList.remove("sunk");
+      }
+      // ウェイポイント周回（区間の長さに応じて進める）
+      const a = PD.path[it.seg % PD.path.length];
+      const b = PD.path[(it.seg + 1) % PD.path.length];
+      const segLen = Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
+      it.prog += dt * PD.turtleSpeed / segLen;
+      while (it.prog >= 1) { it.prog -= 1; it.seg = (it.seg + 1) % PD.path.length; }
+      positionPondTurtle(it, PD);
+    }
+  }
+
+  function tapPondTurtle(it) {
+    if (!it.has || it.sunk || !S || S.over || S.cleared) return;
+    hideBubble();
+    it.has = false;
+    const mushImg = it.el.querySelector(".tmush");
+    if (mushImg) mushImg.style.display = "none";
+    const qi = S.active.findIndex(q => q.type === it.type);
+    if (qi >= 0) {
+      sparkleAt(it.x, it.y - 4);
+      seCollect();
+      harvest(it.type);
+    } else {
+      storeToTray(it.type, it.img, it.el);
+    }
+  }
+
+  /* --- 環境アニメーション（蝶・虫・鳥。タップ判定なし） --- */
+  function setupCreatures(enabled) {
+    field.querySelectorAll(".fx").forEach(e => e.remove());
+    S.creatures = [];
+    if (!enabled || !P.creatures) return;
+    const mk = (fx, w, z) => {
+      const el = document.createElement("div");
+      el.className = "fx";
+      el.style.width = w + "%";
+      el.style.zIndex = z;
+      el.innerHTML = '<img src="' + fx.img + '" alt="">';
+      field.appendChild(el);
+      return el;
+    };
+    for (let i = 0; i < (P.creatures.butterflies || 0); i++) {
+      const el = mk(P.fx.butterfly, 11, 300);
+      el.classList.add("bfly");
+      S.creatures.push({
+        kind: "bfly", el,
+        bx: 18 + Math.random() * 55, by: 18 + Math.random() * 45,
+        ph: Math.random() * 6.28, sp: 0.45 + Math.random() * 0.4, amp: 9 + Math.random() * 9,
+      });
+    }
+    if (P.creatures.bug) {
+      const el = mk(P.fx.bug, 7, 290);
+      S.creatures.push({
+        kind: "bug", el,
+        bx: 12 + Math.random() * 65, by: 112 + Math.random() * 24,
+        ph: Math.random() * 6.28, sp: 0.8 + Math.random() * 0.5,
+      });
+    }
+    const bel = mk(P.fx.bird, 13, 310);
+    bel.style.display = "none";
+    S.creatures.push({
+      kind: "bird", el: bel, active: false,
+      next: performance.now() + 3500 + Math.random() * 5000, x: 0, y: 10, dir: 1,
+    });
+  }
+
+  function updateCreatures(ts, dt) {
+    if (!S || !S.creatures) return;
+    const t = ts / 1000;
+    for (const c of S.creatures) {
+      if (c.kind === "bfly") {
+        const ph = t * c.sp + c.ph;
+        c.el.style.left = (c.bx + Math.sin(ph * 0.7) * c.amp) + "%";
+        c.el.style.top = ((c.by + Math.sin(ph * 1.35) * 3.5) / 1.5) + "%";
+        c.el.style.transform = "rotate(" + (Math.sin(ph * 0.9) * 9) + "deg)";
+      } else if (c.kind === "bug") {
+        const ph = t * c.sp + c.ph;
+        c.el.style.left = (c.bx + Math.sin(ph * 1.9) * 7 + Math.sin(ph * 4.7) * 1.2) + "%";
+        c.el.style.top = ((c.by + Math.cos(ph * 1.5) * 2.2) / 1.5) + "%";
+      } else if (c.kind === "bird") {
+        if (!c.active && ts >= c.next) {
+          c.active = true;
+          c.dir = Math.random() < 0.5 ? 1 : -1;
+          c.y = 7 + Math.random() * 13;
+          c.x = c.dir > 0 ? -14 : 104;
+          c.el.style.display = "block";
+          c.el.style.transform = c.dir > 0 ? "scaleX(1)" : "scaleX(-1)";
+        }
+        if (c.active) {
+          c.x += c.dir * dt * 15;
+          c.el.style.left = c.x + "%";
+          c.el.style.top = ((c.y + Math.sin(t * 2.2) * 1.6) / 1.5) + "%";
+          if (c.x < -16 || c.x > 106) {
+            c.active = false;
+            c.el.style.display = "none";
+            c.next = ts + P.creatures.birdMin + Math.random() * (P.creatures.birdMax - P.creatures.birdMin);
+          }
+        }
+      }
+    }
+  }
+
+  /* --- メインループ（生き物＋川＋鳥の運搬＋池の亀） --- */
+  let lastTs = 0;
+  function tick(ts) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0);
+    lastTs = ts;
+    if (!S) return;
+    updateCreatures(ts, dt);
+    updateCarry(ts, dt);
+    if (S.world === "river" && !S.cleared && !S.over) updateRiver(ts, dt);
+    if (S.world === "pond" && !S.cleared && !S.over) updatePond(ts, dt);
+  }
+  requestAnimationFrame(tick);
+
+  /* --- 広告モック（ヒント／トレイ枠追加で共用） --- */
+  const adModal = document.getElementById("ad-modal");
+  const adClose = document.getElementById("ad-close");
+  const adCount = document.getElementById("ad-count");
+  const adBar = document.getElementById("ad-bar");
+  let adTimer = null;
+  let adCallback = null;
+  function showAdMock(cb) {
+    adCallback = cb;
+    adModal.classList.remove("hidden");
+    adClose.disabled = true;
+    let n = 3;
+    adCount.textContent = n;
+    adBar.style.transition = "none"; adBar.style.width = "0%";
+    requestAnimationFrame(() => { adBar.style.transition = "width 3s linear"; adBar.style.width = "100%"; });
+    clearInterval(adTimer);
+    adTimer = setInterval(() => {
+      n--;
+      if (n <= 0) { clearInterval(adTimer); adCount.textContent = "✓"; adClose.disabled = false; }
+      else adCount.textContent = n;
+    }, 1000);
+  }
+  adClose.addEventListener("click", () => {
+    adModal.classList.add("hidden");
+    const cb = adCallback; adCallback = null;
+    if (cb) cb();
+  });
+
+  /* --- ヒント --- */
+  document.getElementById("hint-btn").addEventListener("click", () => {
+    if (!S || S.remaining <= 0 || S.over) return;
+    showAdMock(applyHint);
+  });
+  function glowEl(el) {
+    if (!el) return;
+    el.classList.remove("hint-glow"); void el.offsetWidth; el.classList.add("hint-glow");
+    setTimeout(() => el.classList.remove("hint-glow"), 2900);
+  }
+
+  function applyHint() {
+    if (!S) return;
+    const isT = t => S.active.some(q => q.type === t);
+    // 1) 露出している陸のお題キノコ（半隠れは見えているので露出扱い）
+    const landTargets = S.mushrooms.filter(m => !m.collected && isT(m.type));
+    const exposed = landTargets.filter(m => !isBlocked(m));
+    if (exposed.length) {
+      glowEl(exposed[Math.floor(Math.random() * exposed.length)].el);
+      return;
+    }
+    // 2) 画面内に出ている動的お題（流れる／運ばれる／亀の背）で、今タップできるもの
+    const dyn = [];
+    S.flowItems.forEach(it => { if (!it.gone && !it.sunk && isT(it.type)) dyn.push(it.el); });
+    if (S.carryItem && isT(S.carryItem.type)) dyn.push(S.carryItem.el);
+    (S.pondTurtles || []).forEach(t => { if (t.has && !t.sunk && isT(t.type)) dyn.push(t.el); });
+    if (dyn.length) { glowEl(dyn[0]); return; }
+    // 3) 陸のお題が全部隠れている場合は、隠している一番上の遮蔽者（物 or キノコ）を光らせる
+    if (landTargets.length) {
+      const pick = landTargets[Math.floor(Math.random() * landTargets.length)];
+      const b = actionableBlocker(pick);
+      if (b) { glowEl(b.ref.el); return; }
+    }
+    // 4) 残りのお題は動的要素の中: 来るのを待つ案内を出す
+    if (S.flowQueue.some(f => isT(f.type)) || S.flowItems.some(it => !it.gone && isT(it.type))) {
+      showBubble("お題のキノコは もうすぐ ながれてくるよ", 3000);
+      return;
+    }
+    if (S.carried && !S.carryDone && isT(S.carried.type)) {
+      showBubble("とりが お題のキノコを はこんでくるよ。そらを 見ててね", 3000);
+      return;
+    }
+    if ((S.pondTurtles || []).some(t => t.has && isT(t.type))) {
+      showBubble("カメが うかんでくるのを まってね", 3000);
+    }
+  }
+
+  /* --- ゲームオーバー（トレイ満杯） --- */
+  const overOverlay = document.getElementById("over-overlay");
+  function showGameOver() {
+    if (!S || S.cleared) return;
+    seOver();
+    document.getElementById("over-text").textContent =
+      "ほかんトレイ（" + S.trayCap + "こ）が いっぱいに なってしまった！" +
+      "広告を見ると 枠が " + P.tray.adBonus + "こ ふえて つづけられます。";
+    overOverlay.classList.remove("hidden");
+  }
+  document.getElementById("over-continue").addEventListener("click", () => {
+    overOverlay.classList.add("hidden");
+    showAdMock(() => {
+      S.trayCap += P.tray.adBonus;
+      S.over = false;
+      renderTray();
+      showBubble("トレイが " + S.trayCap + "こに ふえたよ！", 2500);
+    });
+  });
+  document.getElementById("over-retry").addEventListener("click", () => {
+    overOverlay.classList.add("hidden");
+    attempt++; loadStage(stageIdx);
+  });
+
+  /* --- クリア --- */
+  const clearOverlay = document.getElementById("clear-overlay");
+  function showClear() {
+    seClear();
+    unlocked = Math.max(unlocked, Math.min(STAGE_COUNT, stageIdx + 2));
+    localStorage.setItem(SAVE_KEY, String(unlocked));
+    const last = stageIdx >= STAGE_COUNT - 1;
+    document.getElementById("clear-title").textContent =
+      last ? "ぜんぶクリア！🎉" : "ステージ " + (stageIdx + 1) + " クリア！";
+    document.getElementById("clear-text").textContent =
+      last ? "全" + STAGE_COUNT + "ステージ制覇です。おつかれさまでした！" : "全部のキノコを見つけました";
+    document.getElementById("clear-next").style.display = last ? "none" : "block";
+    clearOverlay.classList.remove("hidden");
+    document.getElementById("next-stage").disabled =
+      stageIdx >= STAGE_COUNT - 1 || (!UNLOCK_ALL && stageIdx + 1 >= unlocked);
+  }
+  document.getElementById("clear-next").addEventListener("click", () => {
+    clearOverlay.classList.add("hidden");
+    attempt = 0; loadStage(stageIdx + 1);
+  });
+  document.getElementById("clear-replay").addEventListener("click", () => {
+    clearOverlay.classList.add("hidden");
+    attempt++; loadStage(stageIdx);
+  });
+
+  /* --- ナビ --- */
+  document.getElementById("prev-stage").addEventListener("click", () => {
+    if (stageIdx > 0) { attempt = 0; loadStage(stageIdx - 1); }
+  });
+  document.getElementById("next-stage").addEventListener("click", () => {
+    if (stageIdx < STAGE_COUNT - 1 && (UNLOCK_ALL || stageIdx + 1 < unlocked)) { attempt = 0; loadStage(stageIdx + 1); }
+  });
+  document.getElementById("restart-btn").addEventListener("click", () => {
+    attempt++; loadStage(stageIdx);
+  });
+
+  loadStage(0);
+  fitField();
+  setTimeout(fitField, 120);
+}
+</script>
+</body>
+</html>
