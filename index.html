@@ -1329,6 +1329,55 @@ const GameCore = (() => {
     return { x: r.x + (r.w - w2) / 2, y: r.y + (r.h - h2), w: w2, h: h2 };
   }
 
+  /* キノコ矩形のうち「タップが届く面積」の割合。
+     オブジェクト要素は画像の透明部分も含めた矩形全体でタップを受けるため、
+     キノコより前面（z順が上）にある遮蔽物の矩形に覆われた部分はタップできない。
+     mode="initial": 配置直後の状態（全遮蔽物が元の位置・大きさ）。
+     mode="revealed": プレイヤーが最善の操作をした後（軽い物はどかし、木は縮めた状態）。
+       残るのは固定物（縮んだ木を含む）の矩形だけ。
+     z順は renderField と同じ規則（物=100+floor(y)、隠し・半隠れキノコ=遮蔽物z-1、
+     通常キノコ=m.z または 10+floor(y)）で評価する。
+     2026-12-12: 通常配置・半隠れのキノコが固定物（特に木）にほぼ全面覆われ、
+     見えている部分をタップしても物側が受けてクリア不能になる不具合への対策として追加。
+     生成・検証でこの割合の下限を保証する。 */
+  function tappableFrac(P, objects, m, mode) {
+    const mr = rectOf(m.x, m.y, m.w, m.aspect);
+    const hostId = m.hiddenBy || m.halfHiddenBy;
+    const host = hostId ? objects.find(o => (o.uid || o.id) === hostId) : null;
+    const mushZ = host ? 100 + Math.floor(host.y) - 1
+      : (m.z != null ? m.z : 10 + Math.floor(m.y));
+    const blockers = [];
+    objects.forEach(o => {
+      if (!o.occluder) return;
+      if (100 + Math.floor(o.y) <= mushZ) return; // キノコより背面の物はタップを奪わない
+      if (mode === "revealed") {
+        if (!o.fixed) return; // 軽い物はどかせる
+        blockers.push(objRectOf(P, { x: o.x, y: o.y, w: o.w, aspect: o.aspect, shrunk: !!o.shrinkable }));
+      } else {
+        blockers.push(rectOf(o.x, o.y, o.w, o.aspect));
+      }
+    });
+    if (!blockers.length) return 1;
+    // 座標圧縮で「どの遮蔽物矩形にも覆われていない面積」を正確に求める
+    const xs = [mr.x, mr.x + mr.w], ys = [mr.y, mr.y + mr.h];
+    blockers.forEach(b => {
+      xs.push(Math.max(mr.x, Math.min(mr.x + mr.w, b.x)), Math.max(mr.x, Math.min(mr.x + mr.w, b.x + b.w)));
+      ys.push(Math.max(mr.y, Math.min(mr.y + mr.h, b.y)), Math.max(mr.y, Math.min(mr.y + mr.h, b.y + b.h)));
+    });
+    const ux = [...new Set(xs)].sort((a, b) => a - b);
+    const uy = [...new Set(ys)].sort((a, b) => a - b);
+    let free = 0;
+    for (let i = 0; i + 1 < ux.length; i++) {
+      for (let j = 0; j + 1 < uy.length; j++) {
+        const cx = (ux[i] + ux[i + 1]) / 2, cy = (uy[j] + uy[j + 1]) / 2;
+        if (!blockers.some(b => cx >= b.x && cx < b.x + b.w && cy >= b.y && cy < b.y + b.h))
+          free += (ux[i + 1] - ux[i]) * (uy[j + 1] - uy[j]);
+      }
+    }
+    const area = mr.w * mr.h;
+    return area > 0 ? free / area : 0;
+  }
+
   /* 遮蔽物が「水の領域」にかかっているかの判定（v5の配置ルール）。
      川: 矩形の縦スパンを5点サンプリングし、いずれかで中心線±waterHalfWidth の帯と
          横方向に重なれば水上とみなす。
@@ -1601,7 +1650,10 @@ const GameCore = (() => {
             const covFull = overlapRatio(mr, rectOf(occ.x, occ.y, occ.w, occ.aspect));
             const covShrunk = overlapRatio(mr, objRectOf(P,
               { x: occ.x, y: occ.y, w: occ.w, aspect: occ.aspect, shrunk: true }));
-            if (covFull >= 0.6 && covShrunk < 0.45) placedHide = { x, y };
+            // 縮めた後、他の固定物も含めてタップできる面積が十分残る位置だけ採用する
+            const tapRev = tappableFrac(P, objects,
+              { x, y, w, aspect: def.aspect, hiddenBy: occ.uid }, "revealed");
+            if (covFull >= 0.6 && covShrunk < 0.45 && tapRev >= 0.35) placedHide = { x, y };
           }
         } else {
           // 動かせる軽い物の中央付近に隠す（中心が遮蔽物内にあることを保証）
@@ -1618,7 +1670,10 @@ const GameCore = (() => {
             if (cov >= 0.6 || w <= minWU + 0.001) break;
             w *= 0.92;
           }
-          placedHide = { x, y };
+          // 軽い物をどかした後、固定物に覆われてタップできない配置は採用しない
+          if (tappableFrac(P, objects,
+            { x, y, w, aspect: def.aspect, hiddenBy: occ.uid }, "revealed") >= 0.35)
+            placedHide = { x, y };
         }
         if (placedHide) {
           mushrooms.push({ type: spec.type, x: placedHide.x, y: placedHide.y, w, h: w / def.aspect, aspect: def.aspect, img: def.img, hiddenBy: occ.uid, tier, flip, tilt });
@@ -1633,7 +1688,7 @@ const GameCore = (() => {
         const h = w / def.aspect;
         const tilt = (rnd() * 2 - 1) * APP.tiltMaxDeg;
         let placedHalf = null;
-        for (let t = 0; t < 10 && !placedHalf; t++) {
+        for (let t = 0; t < 24 && !placedHalf; t++) {
           const covT = DISC.halfHideCovMin + rnd() * (DISC.halfHideCovMax - DISC.halfHideCovMin);
           const right = rnd() < 0.5;
           let cx = right ? (occ.x + occ.w - w * covT + w / 2) : (occ.x + w * covT - w / 2);
@@ -1642,7 +1697,11 @@ const GameCore = (() => {
           cy = Math.min(Math.max(cy, h / 2), H - h / 2);
           const x = cx - w / 2, y = cy - h / 2;
           const cov = overlapRatio(rectOf(x, y, w, def.aspect), rectOf(occ.x, occ.y, occ.w, occ.aspect));
-          if (cov >= 0.35 && cov <= 0.65) placedHalf = { x, y };
+          // 宿主以外の物も含め、見えている部分（タップが届く面積）が十分ある位置だけ採用する。
+          // 宿主の矩形に覆われた部分は、画像が透明でも物側がタップを受けるため数えない
+          const tapInit = tappableFrac(P, objects,
+            { x, y, w, aspect: def.aspect, halfHiddenBy: occ.uid }, "initial");
+          if (cov >= 0.35 && cov <= 0.65 && tapInit >= 0.30) placedHalf = { x, y };
         }
         if (placedHalf) {
           mushrooms.push({ type: spec.type, x: placedHalf.x, y: placedHalf.y, w, h, aspect: def.aspect, img: def.img, hiddenBy: null, halfHiddenBy: occ.uid, tier, flip, tilt });
@@ -1658,20 +1717,26 @@ const GameCore = (() => {
         const h = w / def.aspect;
         const tilt = (rnd() * 2 - 1) * APP.tiltMaxDeg;
         let best = null;
-        for (let t = 0; t < 14; t++) {
-          const jx = (rnd() - 0.5) * cellW * (0.35 + sp.overlap * 1.6);
-          const jy = (rnd() - 0.5) * cellH * (0.35 + sp.overlap * 1.6);
+        for (let t = 0; t < 40; t++) {
+          // 後半の試行ほどセル内を広く探す（固定物に覆われたセルでも逃げ場を作る）
+          const spread = (0.35 + sp.overlap * 1.6) * (t < 14 ? 1 : 2.2);
+          const jx = (rnd() - 0.5) * cellW * spread;
+          const jy = (rnd() - 0.5) * cellH * spread;
           const x = Math.min(Math.max(cell.cx * cellW + (cellW - w) / 2 + jx, 0), W - w);
           const y = Math.min(Math.max(cell.cy * cellH + (cellH - h) / 2 + jy, 0), H - h);
-          const r = rectOf(x, y, w, def.aspect);
-          let worst = occluders.reduce((m, o) => Math.max(m, overlapRatio(r, o)), 0);
+          // 全遮蔽物の合算被覆で評価する。特に「どかす／縮める後も固定物に覆われる」
+          // 配置（クリア不能の原因）を強く避け、初期の見え方も加味する
+          const cand = { x, y, w, aspect: def.aspect };
+          const tapInit = tappableFrac(P, objects, cand, "initial");
+          const tapRev = tappableFrac(P, objects, cand, "revealed");
+          let worst = (1 - tapRev) + 0.5 * (1 - tapInit);
           if (world === "river") {
             // 川の流れの帯の中には置かない（川辺に生えている見え方にする）
             const ccx = x + w / 2, ccy = y + h / 2;
-            if (Math.abs(ccx - riverCenterX(P, ccy)) < 13 + w * 0.25) worst = Math.max(worst, 0.95);
+            if (Math.abs(ccx - riverCenterX(P, ccy)) < 13 + w * 0.25) worst = Math.max(worst, 1.4);
           }
           if (!best || worst < best.worst) best = { x, y, worst };
-          if (worst <= 0.3) break;
+          if (tapInit >= 0.55 && tapRev >= 0.7) break;
         }
         let px = best.x, py = best.y;
         if (world === "river") {
@@ -1718,12 +1783,16 @@ const GameCore = (() => {
         for (let d = 1; d < chain.length; d++) {
           const m = mushrooms[chain[d]];
           const cover = mushrooms[chain[d - 1]];
-          const off = 0.06 + rnd() * 0.30; // 中心ずれ: 小さいほど完全に隠れる
-          const ang = rnd() * Math.PI * 2;
-          const cx = cover.x + cover.w / 2 + Math.cos(ang) * cover.w * off;
-          const cy = cover.y + cover.h / 2 + Math.sin(ang) * cover.h * off;
-          m.x = Math.min(Math.max(cx - m.w / 2, 0), W - m.w);
-          m.y = Math.min(Math.max(cy - m.h / 2, 0), H - m.h);
+          // 重ねた先が固定物の後ろでタップ不能にならないよう、ずらし方向を試行する
+          for (let t = 0; t < 8; t++) {
+            const off = 0.06 + rnd() * 0.30; // 中心ずれ: 小さいほど完全に隠れる
+            const ang = rnd() * Math.PI * 2;
+            const cx = cover.x + cover.w / 2 + Math.cos(ang) * cover.w * off;
+            const cy = cover.y + cover.h / 2 + Math.sin(ang) * cover.h * off;
+            m.x = Math.min(Math.max(cx - m.w / 2, 0), W - m.w);
+            m.y = Math.min(Math.max(cy - m.h / 2, 0), H - m.h);
+            if (tappableFrac(P, objects, m, "revealed") >= 0.35) break;
+          }
           m.coveredBy = chain[d - 1];
         }
         const baseZ = 10 + Math.floor(mushrooms[topIdx].y);
@@ -1977,6 +2046,27 @@ const GameCore = (() => {
         }
         if (m.hiddenBy) errors.push("both fully and half hidden mush=" + i);
       }
+      /* タップ到達可能性の保証（2026-12-12追加）:
+         - 半隠れ: 配置直後から、見えている部分のタップが届く面積が30%以上あること
+           （宿主以外の物に覆われて見えているのにタップできない配置を弾く）
+         - 通常配置: 配置直後でもタップが届く面積が10%以上あること
+           （固定物の後ろにほぼ全面隠れる「意図しない全隠れ」を弾く。
+            軽い物・木の後ろはどかす／縮める前提で、見えている部分は
+            透明部分タップ透過でも拾える）
+         - 全キノコ: 軽い物をどかし木を縮めた後、タップが届く面積が35%以上あること
+           （クリア不能配置の最終保証） */
+      if (m.halfHiddenBy) {
+        const tapInit = tappableFrac(P, gen.objects, m, "initial");
+        if (tapInit < 0.30)
+          errors.push("half-hide not tappable mush=" + i + " tap=" + tapInit.toFixed(2));
+      } else if (!m.hiddenBy) {
+        const tapInit = tappableFrac(P, gen.objects, m, "initial");
+        if (tapInit < 0.10)
+          errors.push("normal mushroom barely tappable mush=" + i + " tap=" + tapInit.toFixed(2));
+      }
+      const tapRev = tappableFrac(P, gen.objects, m, "revealed");
+      if (tapRev < 0.35)
+        errors.push("not tappable after reveal mush=" + i + " tap=" + tapRev.toFixed(2));
       if (m.coveredBy != null) {
         if (m.coveredBy === i) errors.push("self cover mush=" + i);
         if (m.hiddenBy) errors.push("both object-hidden and stacked mush=" + i);
@@ -2028,7 +2118,7 @@ const GameCore = (() => {
     return null;
   }
 
-  return { mulberry32, shuffle, generateStage, validateStage, generateValidStage, simulateTray, overlapRatio, rectOf, objRectOf, objOnWater, appearanceOf, minWUnits, pickTierIdx, stackHides, discoveryOf, riverOf, pondOf, caveOf, lanternOf, lanternCovers, riverCenterX };
+  return { mulberry32, shuffle, generateStage, validateStage, generateValidStage, simulateTray, overlapRatio, rectOf, objRectOf, tappableFrac, objOnWater, appearanceOf, minWUnits, pickTierIdx, stackHides, discoveryOf, riverOf, pondOf, caveOf, lanternOf, lanternCovers, riverCenterX };
 })();
 
 /* ============================================================
@@ -2528,9 +2618,72 @@ if (typeof document !== "undefined") {
     checkReveals();
   }
 
+  /* --- 物の透明部分のタップ透過（2026-12-12追加） ---
+     物の要素は画像の透明部分も含めた矩形全体でタップを受けるため、
+     木の幹の横など「見えているキノコ」をタップしても物側が受けてしまう。
+     タップ位置の画像アルファがほぼ透明なら、背面のキノコへのタップとして扱う。
+     アルファ取得に失敗した環境では従来通り物側が受ける（安全側）。 */
+  const alphaCanvasCache = {};
+  function imageAlphaAt(src, u, v) {
+    try {
+      let entry = alphaCanvasCache[src];
+      if (!entry) {
+        entry = { ready: false, canvas: null };
+        alphaCanvasCache[src] = entry;
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const c = document.createElement("canvas");
+            c.width = img.naturalWidth; c.height = img.naturalHeight;
+            c.getContext("2d").drawImage(img, 0, 0);
+            entry.canvas = c; entry.ready = true;
+          } catch (err) { /* 取得不可のまま（従来動作） */ }
+        };
+        img.src = src;
+      }
+      if (!entry.ready || !entry.canvas) return 1;
+      const c = entry.canvas;
+      const px = Math.min(c.width - 1, Math.max(0, Math.floor(u * c.width)));
+      const py = Math.min(c.height - 1, Math.max(0, Math.floor(v * c.height)));
+      return c.getContext("2d").getImageData(px, py, 1, 1).data[3] / 255;
+    } catch (err) {
+      return 1;
+    }
+  }
+  /* クライアント座標の位置にある「今タップできるキノコ」を前面順に探す */
+  function mushroomAtClientPoint(clientX, clientY) {
+    if (!S) return null;
+    const fr = field.getBoundingClientRect();
+    if (!fr.width || !fr.height) return null;
+    const fx = (clientX - fr.left) / fr.width * P.fieldW;
+    const fy = (clientY - fr.top) / fr.height * P.fieldH;
+    const cands = S.mushrooms.filter(m =>
+      !m.collected && fx >= m.x && fx < m.x + m.w && fy >= m.y && fy < m.y + m.h &&
+      !isBlocked(m) && isLit(m.x + m.w / 2, m.y + m.h / 2));
+    cands.sort((a, b) =>
+      (parseInt((b.el && b.el.style.zIndex) || "0", 10) || 0) -
+      (parseInt((a.el && a.el.style.zIndex) || "0", 10) || 0));
+    return cands[0] || null;
+  }
+  /* 物へのタップが画像の透明部分なら、背面のキノコをタップしたことにする。
+     処理したら true（物側の縮小・ナッジ等は行わない） */
+  function tryTapThroughObject(o, clientX, clientY) {
+    if (!o.el || !o.el.getBoundingClientRect) return false;
+    const r = o.el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    const u = (clientX - r.left) / r.width, v = (clientY - r.top) / r.height;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+    if (imageAlphaAt(o.img, u, v) >= 0.12) return false;
+    const m = mushroomAtClientPoint(clientX, clientY);
+    if (!m) return false;
+    tapMushroom(m);
+    return true;
+  }
+
   /* --- 背景オブジェクト（軽い物はタップ／ドラッグ。大きな物は固定で、
          縮む部分がある物（木）はタップで縮小／復元、それ以外は揺れるだけ） --- */
   function attachObjHandlers(el, o) {
+    imageAlphaAt(o.img, 0, 0); // 透明部分タップ透過用にアルファを先読みしておく
     const litAtDown = () => isLit(o.x + o.w / 2, o.y + o.h / 2);
     if (o.fixed) {
       let sx = 0, sy = 0, st = 0;
@@ -2543,6 +2696,8 @@ if (typeof document !== "undefined") {
       el.addEventListener("pointerup", e => {
         const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
         if (moved < 12 && Date.now() - st < 500 && wasLit) {
+          // 画像の透明部分（幹の横など）で見えているキノコをタップした場合はそちらを優先
+          if (tryTapThroughObject(o, e.clientX, e.clientY)) return;
           if (o.shrinkable) {
             // 縮む大きな物: 要素の箱ごと根元を固定して縮める。
             // 箱が小さくなるので、後ろにいたキノコがそのままタップできるようになる
@@ -2600,6 +2755,8 @@ if (typeof document !== "undefined") {
       dragging = false;
       el.classList.remove("dragging");
       if (!moved) {
+        // 画像の透明部分で見えているキノコをタップした場合はそちらを優先
+        if (tryTapThroughObject(o, e.clientX, e.clientY)) { hideBubble(); return; }
         // タップ = 少しずらす（ナッジ）
         const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
         const ang = Math.atan2(cy - P.fieldH / 2, cx - P.fieldW / 2) + (Math.random() - 0.5);
