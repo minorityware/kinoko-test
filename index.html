@@ -128,8 +128,9 @@
   .pond-turtle.sunk { pointer-events:none; }
   .pond-turtle.sunk .tin { transform:translateY(34%); opacity:.45; }
   /* 洞窟ワールド: ランタンの明かりの外を覆う暗闇（タップは透過し、明かり移動で受ける）。
-     暗闇レイヤーを円形マスクでくり抜く方式（グラデーション背景だけだと
-     環境により円内が黒く見える問題があったため）。明かり内には暖色ティントを重ねる */
+     暗闇は radial-gradient 背景で描く（円内 alpha0・外側 darkness）。
+     CSSマスク方式は環境により効かず円内が見えなくなったため使わない。
+     明かり内には暖色ティント（最大 alpha 0.20）を重ねる */
   #darkness { position:absolute; inset:0; z-index:800; pointer-events:none; }
   #lantern-glow { position:absolute; inset:0; z-index:805; pointer-events:none; }
   #lantern {
@@ -2257,15 +2258,17 @@ if (typeof document !== "undefined") {
     const fPx = L.feather * pxPerUnit;
     const cxPct = L.x / P.fieldW * 100;
     const cyPct = L.y / P.fieldH * 100;
-    /* 暗闇レイヤー（全面・濃紺）をマスクでくり抜く: 円内は透明（地形・キノコが見える）、
-       縁（半径〜半径+feather）で徐々に暗くなり、外側は darkness の濃さで覆う */
-    S.darkEl.style.background = "rgba(5,8,20," + L.darkness + ")";
-    const mask =
+    /* 暗闇レイヤーはグラデーション背景そのもので描く（マスクは環境により
+       効かず全面が暗闇＋ティントだけになる不具合があったため使わない）:
+       円内は完全透明（地形・キノコが見える）、縁（半径〜半径+feather）で
+       徐々に暗くなり、外側は darkness の濃さで覆う */
+    S.darkEl.style.webkitMaskImage = "none";
+    S.darkEl.style.maskImage = "none";
+    S.darkEl.style.background =
       "radial-gradient(circle at " + cxPct + "% " + cyPct + "%, " +
-      "transparent 0px, transparent " + rPx.toFixed(1) + "px, " +
-      "black " + (rPx + fPx).toFixed(1) + "px)";
-    S.darkEl.style.webkitMaskImage = mask;
-    S.darkEl.style.maskImage = mask;
+      "rgba(5,8,20,0) 0px, rgba(5,8,20,0) " + rPx.toFixed(1) + "px, " +
+      "rgba(5,8,20," + L.darkness + ") " + (rPx + fPx).toFixed(1) + "px, " +
+      "rgba(5,8,20," + L.darkness + ") 100%)";
     /* 明かり内の暖色ティント（中心が明るく、縁で消える） */
     if (S.glowEl) {
       S.glowEl.style.background =
