@@ -127,8 +127,11 @@
   .pond-turtle .tmush { position:absolute; left:50%; transform:translateX(-50%); top:-48%; width:55%; }
   .pond-turtle.sunk { pointer-events:none; }
   .pond-turtle.sunk .tin { transform:translateY(34%); opacity:.45; }
-  /* 洞窟ワールド: ランタンの明かりの外を覆う暗闇（タップは透過し、明かり移動で受ける） */
+  /* 洞窟ワールド: ランタンの明かりの外を覆う暗闇（タップは透過し、明かり移動で受ける）。
+     暗闇レイヤーを円形マスクでくり抜く方式（グラデーション背景だけだと
+     環境により円内が黒く見える問題があったため）。明かり内には暖色ティントを重ねる */
   #darkness { position:absolute; inset:0; z-index:800; pointer-events:none; }
+  #lantern-glow { position:absolute; inset:0; z-index:805; pointer-events:none; }
   #lantern {
     position:absolute; z-index:810; pointer-events:none;
     transform:translate(-50%,-50%);
@@ -2191,7 +2194,7 @@ if (typeof document !== "undefined") {
   }
 
   function renderField() {
-    field.querySelectorAll(".mush,.obj,.sparkle,.flow-item,.fx,.carry-item,.pond-turtle,#darkness,#lantern").forEach(e => e.remove());
+    field.querySelectorAll(".mush,.obj,.sparkle,.flow-item,.fx,.carry-item,.pond-turtle,#darkness,#lantern-glow,#lantern").forEach(e => e.remove());
     // キノコ
     S.mushrooms.forEach(m => {
       const el = document.createElement("div");
@@ -2229,6 +2232,10 @@ if (typeof document !== "undefined") {
       const dark = document.createElement("div");
       dark.id = "darkness";
       field.appendChild(dark);
+      const glow = document.createElement("div");
+      glow.id = "lantern-glow";
+      field.appendChild(glow);
+      S.glowEl = glow;
       const lan = document.createElement("div");
       lan.id = "lantern";
       lan.style.width = S.lantern.lanternW + "%";
@@ -2250,10 +2257,22 @@ if (typeof document !== "undefined") {
     const fPx = L.feather * pxPerUnit;
     const cxPct = L.x / P.fieldW * 100;
     const cyPct = L.y / P.fieldH * 100;
-    S.darkEl.style.background =
+    /* 暗闇レイヤー（全面・濃紺）をマスクでくり抜く: 円内は透明（地形・キノコが見える）、
+       縁（半径〜半径+feather）で徐々に暗くなり、外側は darkness の濃さで覆う */
+    S.darkEl.style.background = "rgba(5,8,20," + L.darkness + ")";
+    const mask =
       "radial-gradient(circle at " + cxPct + "% " + cyPct + "%, " +
-      "rgba(5,8,20,0) 0px, rgba(5,8,20,0) " + rPx.toFixed(1) + "px, " +
-      "rgba(5,8,20," + L.darkness + ") " + (rPx + fPx).toFixed(1) + "px)";
+      "transparent 0px, transparent " + rPx.toFixed(1) + "px, " +
+      "black " + (rPx + fPx).toFixed(1) + "px)";
+    S.darkEl.style.webkitMaskImage = mask;
+    S.darkEl.style.maskImage = mask;
+    /* 明かり内の暖色ティント（中心が明るく、縁で消える） */
+    if (S.glowEl) {
+      S.glowEl.style.background =
+        "radial-gradient(circle at " + cxPct + "% " + cyPct + "%, " +
+        "rgba(255,205,110,0.20) 0px, rgba(255,205,110,0.08) " + (rPx * 0.7).toFixed(1) + "px, " +
+        "rgba(255,205,110,0) " + rPx.toFixed(1) + "px)";
+    }
     S.lanternEl.style.left = cxPct + "%";
     S.lanternEl.style.top = cyPct + "%";
   }
