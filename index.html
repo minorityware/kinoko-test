@@ -355,7 +355,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213n",
+  "buildId": "TEST 2026-1213o",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -4266,27 +4266,28 @@ if (typeof document !== "undefined") {
   }
   function treasureFail() {
     const T = S && S.treasure;
-    if (!T || T.appeared || T.failed || T.collected) return;
+    if (!T || T.appeared || T.failed || T.collected || treasureOwned()) return;
     T.failed = true;
     updateTreasureStatus();
     if (T.hintLevel > 0) showBubble("たからものの ヒミツは また今度…ステージを やりなおすと またねらえるよ", 3500);
   }
   function treasureSucceed() {
     const T = S && S.treasure;
-    if (!T || T.appeared || T.failed || T.collected) return;
+    /* 既に所持している宝物は出現させない（アイコンは🎁✓のまま） */
+    if (!T || T.appeared || T.failed || T.collected || treasureOwned()) return;
     T.appeared = true;
     updateTreasureStatus();
     spawnTreasure();
   }
   function treasureEvent(kind) {
     const T = S && S.treasure;
-    if (!T || T.appeared || T.failed || T.collected) return;
+    if (!T || T.appeared || T.failed || T.collected || treasureOwned()) return;
     if (T.condition && T.condition.kind === kind) treasureSucceed();
   }
   /* キャラを1個取った（toTray=true はトレイ行き） */
   function treasureTake(type, toTray) {
     const T = S && S.treasure;
-    if (!T || T.appeared || T.failed || T.collected) return;
+    if (!T || T.appeared || T.failed || T.collected || treasureOwned()) return;
     const c = T.condition || {};
     T.takes++;
     if (c.kind === "firstType") {
@@ -4307,7 +4308,7 @@ if (typeof document !== "undefined") {
   }
   function spawnTreasure() {
     const item = treasureItem();
-    if (!item) return;
+    if (!item || treasureOwned()) return;
     field.querySelectorAll(".treasure").forEach(e => e.remove());
     const w = (P.collection && P.collection.treasureW) || 16;
     const h = w / (item.aspect || 1);
@@ -4348,7 +4349,7 @@ if (typeof document !== "undefined") {
   function collectTreasure(el) {
     const T = S && S.treasure;
     const item = treasureItem();
-    if (!T || !item || T.collected || inputGuarded()) return;
+    if (!T || !item || T.collected || treasureOwned() || inputGuarded()) return;
     T.collected = true;
     updateTreasureStatus();
     const col = loadCollection();
