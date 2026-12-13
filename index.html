@@ -355,7 +355,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213l",
+  "buildId": "TEST 2026-1213m",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -5214,11 +5214,10 @@ if (typeof document !== "undefined") {
       showBubble("✨ たからものが 出ているよ。光っている子を タップして 回収してね", 0);
       return;
     }
-    // 回収済み: 広告（ダミー）の後に3段階すべてをまとめて表示
+    // 回収済み: 広告なしで宝の出し方（3段階すべて）をそのまま表示
+    // （2026-12-13 水谷さん指示「この場合は宝の出し方表示だよ」）
     if (T.collected) {
-      showAdMock(() => {
-        if (S && S.treasure === T) showAllTreasureHints(T, "🎁 たからものは もう回収したよ");
-      });
+      showAllTreasureHints(T, "🎁 たからものは もう回収したよ");
       return;
     }
     if (T.hintLevel < 3) {
@@ -5232,11 +5231,9 @@ if (typeof document !== "undefined") {
       });
       return;
     }
-    // 3回押しても取れなかったら、以降は広告の後に全段階をまとめて表示
-    showAdMock(() => {
-      if (S && S.treasure === T) showAllTreasureHints(T,
-        T.failed ? "🎁 たからものの ヒミツは また今度…やりなおして ねらってね" : "");
-    });
+    // 3回押して全表示が解禁されたら、以降は広告なしで全段階をまとめて表示
+    showAllTreasureHints(T,
+      T.failed ? "🎁 たからものの ヒミツは また今度…やりなおして ねらってね" : "");
   });
 
   /* --- 無操作ヒント ---
@@ -5369,7 +5366,7 @@ if (typeof document !== "undefined") {
     { img: "assets/obj_tree.png", title: "かくれた子も いるよ",
       text: "物の うしろや キノコの 下にも かくれているよ。軽い物は ドラッグできるよ。木の 枝にも どうぶつが とまっているよ。" },
     { img: "assets/fx_bird.png", title: "たからのヒント",
-      text: "上の「🎁？」が たからものの 目印だよ。回収すると「🎁✓」に なるよ。下の「🎁 たからのヒント」を押して 広告を 見ると、たからものの 出し方が 3段階で わかるよ。3回 見たら、次からは ぜんぶ まとめて 見られるよ。" },
+      text: "上の「🎁？」が たからものの 目印だよ。回収すると「🎁✓」に なるよ。下の「🎁 たからのヒント」を押して 広告を 見ると、たからものの 出し方が 3段階で わかるよ。3回 見たら、次からは 広告なしで ぜんぶ まとめて 見られるよ。回収した後も 広告なしで 出し方が 見られるよ。" },
     { img: "assets/col_key.png", title: "たからものと コレクション",
       text: "ステージごとに ヒミツの 条件が あるよ。条件を 満たすと たからものが あらわれるので、タップして 回収してね。集めた子は 🎁コレクションで 見られるよ（全50種類）。" },
   ];
