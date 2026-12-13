@@ -322,6 +322,42 @@
   #ad-bar { height:100%; width:0%; background:#ffb52e; }
   #ad-close:disabled { opacity:.4; }
   #tutorial-overlay { z-index:1100; }
+  /* 設定画面 */
+  #settings-overlay { z-index:1160; }
+  #settings-panel { width:min(92vw,400px); max-height:88svh; overflow-y:auto; text-align:left; }
+  #settings-panel h2 { text-align:center; }
+  .settings-sec { margin:14px 0 4px; font-size:15px; font-weight:800; color:#5b4226;
+    border-bottom:2px dashed #e3cf9f; padding-bottom:4px; }
+  .settings-note { font-size:12px; color:#7a6a55; line-height:1.6; margin:6px 0; }
+  #settings-audio-row { display:flex; gap:8px; margin-top:8px; }
+  #settings-audio-row .audio-btn { flex:1; font-size:15px; }
+  #stage-select-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-top:8px; }
+  .stage-sel-btn {
+    height:42px; border-radius:12px; border:2px solid #8a6b42; background:#fff;
+    font-size:15px; font-weight:800; color:#5b4226; cursor:pointer; position:relative;
+  }
+  .stage-sel-btn .stage-mark { display:block; font-size:9px; line-height:1; font-weight:700; color:#a07c3f; }
+  .stage-sel-btn.current { background:linear-gradient(#8fd07a,#5da244); color:#fff; border-color:#437434; }
+  .stage-sel-btn.current .stage-mark { color:#eaffea; }
+  .stage-sel-btn:disabled { opacity:.35; cursor:default; }
+  #reset-btn {
+    display:block; width:100%; height:46px; border-radius:23px; margin-top:8px; cursor:pointer;
+    background:#fff; border:2px solid #c2543a; color:#c2543a; font-size:15px; font-weight:800;
+  }
+  #reset-confirm {
+    margin-top:10px; background:#fff0ea; border:2px solid #c2543a; border-radius:16px; padding:12px;
+  }
+  #reset-confirm p { font-size:14px; font-weight:700; color:#7a3b2e; margin:0 0 10px; line-height:1.6; }
+  #reset-confirm .row { display:flex; gap:8px; }
+  #reset-yes, #reset-no {
+    flex:1; height:44px; border-radius:22px; cursor:pointer; font-size:15px; font-weight:800;
+  }
+  #reset-yes { border:none; background:#c2543a; color:#fff; }
+  #reset-no { background:#fff; border:2px solid #8a6b42; color:#5b4226; }
+  #settings-btn {
+    height:46px; padding:0 12px; border-radius:23px; border:2px solid #8a6b42;
+    background:#fff; font-size:14px; font-weight:700; color:#5b4226; cursor:pointer; white-space:nowrap;
+  }
   /* オープニング（タイトル）画面 */
   #opening-overlay {
     z-index:1050; background:url("assets/bg_forest.jpg") center/cover no-repeat;
@@ -355,7 +391,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213o",
+  "buildId": "TEST 2026-1213p",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -2062,8 +2098,7 @@
     </div>
     <div id="btn-row">
       <button id="hint-btn">🎁 たからのヒント</button>
-      <button class="audio-btn" id="bgm-btn" aria-label="BGMのオンオフ">🎵 BGM</button>
-      <button class="audio-btn" id="se-btn" aria-label="操作音のオンオフ">🔊 おと</button>
+      <button id="settings-btn" aria-label="せってい">⚙️ せってい</button>
       <button id="restart-btn">↺ やりなおす</button>
     </div>
     <div id="build-label"></div>
@@ -2085,6 +2120,7 @@
     <button id="opening-first" style="display:none;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">ステージ1から</button>
     <button id="opening-tutorial" style="display:block;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">？ あそびかた</button>
     <button id="opening-collection" style="display:block;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">🎁 コレクション</button>
+    <button id="opening-settings" style="display:block;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">⚙️ せってい</button>
     <div id="opening-progress"></div>
   </div>
 </div>
@@ -2116,6 +2152,30 @@
     <p id="collection-count"></p>
     <div id="collection-grid"></div>
     <button class="big-btn" id="collection-close">とじる</button>
+  </div>
+</div>
+
+<div id="settings-overlay" class="overlay hidden">
+  <div class="panel" id="settings-panel">
+    <h2>⚙️ せってい</h2>
+    <div class="settings-sec">おと</div>
+    <div id="settings-audio-row">
+      <button class="audio-btn" id="bgm-btn" aria-label="BGMのオンオフ">🎵 BGM</button>
+      <button class="audio-btn" id="se-btn" aria-label="操作音のオンオフ">🔊 おと</button>
+    </div>
+    <div class="settings-sec">ステージせんたく</div>
+    <div id="stage-select-grid"></div>
+    <div class="settings-sec">ゲームデータ</div>
+    <p class="settings-note">すすみぐあい・コレクション・おとの せっていを ぜんぶ けして、はじめから あそべるように します。</p>
+    <button id="reset-btn">🗑 ゲームデータを リセット</button>
+    <div id="reset-confirm" class="hidden" style="display:none">
+      <p>ほんとうに リセットしますか？<br>あつめた コレクションも きえてしまいます。</p>
+      <div class="row">
+        <button id="reset-yes">リセットする</button>
+        <button id="reset-no">やめる</button>
+      </div>
+    </div>
+    <button class="big-btn" id="settings-close">とじる</button>
   </div>
 </div>
 
@@ -3566,13 +3626,24 @@ if (typeof document !== "undefined") {
     try { localStorage.setItem(AUDIO_KEY, JSON.stringify(audioState)); } catch (e) {}
   }
   let AC = null;
-  function tone(freq, t0, dur, type, vol) {
+  /* BGM専用の出力と発音中オシレータ一覧。オフにしたら即座に無音にするため
+     （タイマー停止だけでは、既に予約済みの長い和音が数秒鳴り続けてしまう） */
+  let bgmGain = null;
+  let bgmOscs = [];
+  function tone(freq, t0, dur, type, vol, isBgm) {
     if (!AC) return;
     const o = AC.createOscillator(), g = AC.createGain();
     o.type = type || "sine"; o.frequency.value = freq;
     g.gain.setValueAtTime(vol, AC.currentTime + t0);
     g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + t0 + dur);
-    o.connect(g).connect(AC.destination);
+    if (isBgm) {
+      if (!bgmGain) { bgmGain = AC.createGain(); bgmGain.gain.value = 1; bgmGain.connect(AC.destination); }
+      o.connect(g).connect(bgmGain);
+      bgmOscs.push(o);
+      o.onended = () => { bgmOscs = bgmOscs.filter(x => x !== o); };
+    } else {
+      o.connect(g).connect(AC.destination);
+    }
     o.start(AC.currentTime + t0); o.stop(AC.currentTime + t0 + dur);
   }
   function beep(freq, t0, dur, type = "sine", vol = 0.12) {
@@ -3590,12 +3661,12 @@ if (typeof document !== "undefined") {
     const beat = 60 / (B.tempo || 72); // 1拍の秒数
     const vol = (P.audio && P.audio.bgmVolume != null) ? P.audio.bgmVolume : 0.05;
     const playStep = () => {
-      if (!AC || !audioState.bgm) return;
+      if (!AC || !audioState.bgm || AC.state !== "running") return;
       const bar = Math.floor(bgmStep / 4) % chords.length;
       if (bgmStep % 4 === 0)
-        chords[bar].forEach(f => tone(f, 0, beat * 4.2, "triangle", vol * 0.55));
+        chords[bar].forEach(f => tone(f, 0, beat * 4.2, "triangle", vol * 0.55, true));
       const note = melody[bgmStep % melody.length];
-      if (note) tone(note, 0, beat * 1.7, "sine", vol);
+      if (note) tone(note, 0, beat * 1.7, "sine", vol, true);
       bgmStep++;
     };
     playStep();
@@ -3603,6 +3674,10 @@ if (typeof document !== "undefined") {
   }
   function stopBgm() {
     if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+    /* 予約済み・発音中の音も止める（これがないとオフにしても数秒鳴り続ける） */
+    bgmOscs.slice().forEach(o => { try { o.stop(); } catch (e) {} });
+    bgmOscs = [];
+    if (bgmGain) { try { bgmGain.disconnect(); } catch (e) {} bgmGain = null; }
   }
   function renderAudioButtons() {
     const bb = document.getElementById("bgm-btn");
@@ -3680,7 +3755,7 @@ if (typeof document !== "undefined") {
   bubble.addEventListener("pointerdown", closeBubbleByTap);
   bubble.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); });
   function modalOpen() {
-    return ["ad-modal", "tutorial-overlay", "clear-overlay", "over-overlay", "opening-overlay", "collection-overlay"].some(id => {
+    return ["ad-modal", "tutorial-overlay", "clear-overlay", "over-overlay", "opening-overlay", "collection-overlay", "settings-overlay"].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -5414,6 +5489,87 @@ if (typeof document !== "undefined") {
     if (skip) skip.addEventListener("click", closeTutorial);
     const btn = document.getElementById("tutorial-btn");
     if (btn) btn.addEventListener("click", openTutorial);
+  }
+
+  /* --- 設定画面: おと（BGM/効果音）・ステージ選択・ゲームデータリセット --- */
+  const WORLD_LABEL = { river: "川", pond: "池", cave: "洞窟" };
+  function renderStageSelect() {
+    const grid = document.getElementById("stage-select-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    P.stageParams.forEach((sp, i) => {
+      const b = document.createElement("button");
+      const locked = !UNLOCK_ALL && i + 1 > unlocked;
+      b.className = "stage-sel-btn" + (i === stageIdx ? " current" : "");
+      b.disabled = locked;
+      const mark = locked ? "🔒" :
+        (sp.special ? "★特別" : sp.night ? "🌙夜" : (WORLD_LABEL[sp.world] || "森"));
+      b.innerHTML = "";
+      b.appendChild(document.createTextNode(String(i + 1)));
+      const m = document.createElement("span");
+      m.className = "stage-mark"; m.textContent = mark;
+      b.appendChild(m);
+      b.setAttribute && b.setAttribute("aria-label", "ステージ " + (i + 1) + (locked ? "（まだ あそべない）" : ""));
+      b.addEventListener("click", () => {
+        if (locked) return;
+        closeSettings();
+        const ov = document.getElementById("opening-overlay");
+        if (ov) ov.classList.add("hidden");
+        attempt = 0;
+        loadStage(i);
+      });
+      grid.appendChild(b);
+    });
+  }
+  function openSettings() {
+    const ov = document.getElementById("settings-overlay");
+    if (!ov) return;
+    hideBubble();
+    const rc = document.getElementById("reset-confirm");
+    if (rc) { rc.classList.add("hidden"); rc.style.display = "none"; }
+    renderAudioButtons();
+    renderStageSelect();
+    ov.classList.remove("hidden");
+  }
+  function closeSettings() {
+    const ov = document.getElementById("settings-overlay");
+    if (ov) ov.classList.add("hidden");
+    inputGuardUntil = Date.now() + 400;
+  }
+  function resetGameData() {
+    [SAVE_KEY, AUDIO_KEY, COLLECTION_KEY, CLEAR_COUNT_KEY, TUTORIAL_KEY].forEach(k => {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    unlocked = 1;
+    audioState.bgm = true; audioState.se = true;
+    renderAudioButtons();
+    startBgm();
+    attempt = 0;
+    closeSettings();
+    const ov = document.getElementById("opening-overlay");
+    if (ov && !ov.classList.contains("hidden")) showOpening();
+    loadStage(0);
+    showBubble("ゲームデータを リセットしたよ。ステージ1から はじめよう！", 4000);
+  }
+  {
+    const sb = document.getElementById("settings-btn");
+    if (sb) sb.addEventListener("click", openSettings);
+    const ob = document.getElementById("opening-settings");
+    if (ob) ob.addEventListener("click", openSettings);
+    const cb = document.getElementById("settings-close");
+    if (cb) cb.addEventListener("click", closeSettings);
+    const rb = document.getElementById("reset-btn");
+    if (rb) rb.addEventListener("click", () => {
+      const rc = document.getElementById("reset-confirm");
+      if (rc) { rc.classList.remove("hidden"); rc.style.display = "block"; }
+    });
+    const rn = document.getElementById("reset-no");
+    if (rn) rn.addEventListener("click", () => {
+      const rc = document.getElementById("reset-confirm");
+      if (rc) { rc.classList.add("hidden"); rc.style.display = "none"; }
+    });
+    const ry = document.getElementById("reset-yes");
+    if (ry) ry.addEventListener("click", resetGameData);
   }
 
   /* --- オープニング（タイトル）画面 --- */
