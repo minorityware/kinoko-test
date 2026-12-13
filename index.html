@@ -151,6 +151,12 @@
     transition:opacity .4s; pointer-events:none; line-height:1.5;
   }
   #bubble.hidden { opacity:0; }
+  /* 説明テキスト表示中は盤面をモーダル化: 盾が全タップを受け、閉じる操作だけ有効 */
+  #bubble-shield { position:fixed; inset:0; z-index:955; display:none; background:rgba(30,45,25,.18); }
+  #bubble-shield.on { display:block; }
+  #bubble { pointer-events:auto; cursor:pointer; }
+  #bubble .close-hint { display:block; font-size:11px; color:#a07c3f; margin-top:3px; }
+  #build-label { font-size:10px; color:#a08b62; text-align:right; margin-top:2px; }
   footer {
     flex:none; background:linear-gradient(#ffefc9,#fff8ec); border-top:3px solid #8a6b42;
     padding:8px 8px calc(8px + env(safe-area-inset-bottom)); z-index:500;
@@ -210,6 +216,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
+  "buildId": "TEST 2026-1213b",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -232,8 +239,13 @@
     "minTapPx": 48,
     "refFieldPx": 390
   },
+  "combo": {
+    "scaleSemitones": [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24],
+    "maxSteps": 10
+  },
   "creatures": {
-    "butterflies": 2,
+    "butterflies": 3,
+    "bugs": 2,
     "bug": true,
     "birdMin": 9000,
     "birdMax": 16000
@@ -521,6 +533,38 @@
       "worlds": [
         "cave"
       ]
+    },
+    {
+      "id": "animal_butterfly",
+      "name": "ちょうちょ",
+      "img": "assets/fx_butterfly.png",
+      "aspect": 1.434,
+      "animal": true,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_bug",
+      "name": "てんとうむし",
+      "img": "assets/fx_bug.png",
+      "aspect": 1.324,
+      "animal": true,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_turtle",
+      "name": "カメ",
+      "img": "assets/fx_turtle.png",
+      "aspect": 1.502,
+      "animal": true,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_bird",
+      "name": "ことり",
+      "img": "assets/fx_bird.png",
+      "aspect": 1.169,
+      "animal": true,
+      "worlds": ["forest", "river", "pond"]
     }
   ],
   "kinGroups": [
@@ -697,8 +741,8 @@
   ],
   "stageParams": [
     {
-      "total": 9,
-      "types": 3,
+      "total": 12,
+      "types": 4,
       "slots": 1,
       "perMin": 3,
       "perMax": 3,
@@ -711,10 +755,10 @@
       "halfHideRate": 0
     },
     {
-      "total": 15,
-      "types": 3,
+      "total": 18,
+      "types": 4,
       "slots": 1,
-      "perMin": 5,
+      "perMin": 4,
       "perMax": 5,
       "kinRate": 0,
       "hideRate": 0.07,
@@ -1099,6 +1143,7 @@
       <div id="bubble" class="hidden"></div>
     </div>
   </div>
+  <div id="bubble-shield"></div>
   <footer>
     <div id="tray-wrap">
       <div id="tray-label">ほかん<br>トレイ</div>
@@ -1109,6 +1154,7 @@
       <button id="hint-btn">💡 ヒント</button>
       <button id="restart-btn">↺ やりなおす</button>
     </div>
+    <div id="build-label"></div>
   </footer>
 </div>
 
@@ -1408,6 +1454,11 @@ const GameCore = (() => {
     const pool = new Set(allIds);
     const used = new Set();
     const picked = [];
+    // ステージ1から動物を必ず1種類入れて賑やかにする（洞窟を除く）
+    if (world !== "cave" && sp.animals !== false) {
+      const animals = shuffle(P.types.filter(t => t.animal && pool.has(t.id)).map(t => t.id), rnd);
+      if (animals.length && picked.length < sp.types) { used.add(animals[0]); picked.push(animals[0]); }
+    }
     const pairs = shuffle(P.kinGroups.filter(g => pool.has(g[0]) && pool.has(g[1])), rnd);
     let pi = 0;
     while (picked.length < sp.types) {
@@ -2156,7 +2207,20 @@ if (typeof document !== "undefined") {
     o.connect(g).connect(AC.destination);
     o.start(AC.currentTime + t0); o.stop(AC.currentTime + t0 + dur);
   }
-  const seCollect = () => { beep(880, 0, 0.12); beep(1318, 0.07, 0.18); };
+  /* コンボ: ミスせず連続で見つけると発見音が段階的に高くなる（ペンタトニック上昇） */
+  function comboMul(step) {
+    const C = P.combo || {};
+    const scale = C.scaleSemitones || [0, 2, 4, 7, 9, 12];
+    const i = Math.min(Math.max(step || 0, 0), C.maxSteps != null ? C.maxSteps : scale.length - 1, scale.length - 1);
+    return Math.pow(2, scale[i] / 12);
+  }
+  const seCollect = (step, delay) => {
+    const m = comboMul(step), d = delay || 0;
+    beep(880 * m, d, 0.12); beep(1318 * m, d + 0.07, 0.18);
+    if ((step || 0) >= 3) beep(1760 * m, d + 0.13, 0.14, "sine", 0.07);
+  };
+  function comboHit() { if (S) S.combo = (S.combo || 0) + 1; return S ? S.combo - 1 : 0; }
+  function comboReset() { if (S) S.combo = 0; }
   const seStore = () => { beep(523, 0, 0.09, "sine", 0.09); beep(392, 0.06, 0.12, "sine", 0.08); };
   const seWrong = () => beep(170, 0, 0.12, "triangle", 0.07);
   const seQuest = () => { beep(1046, 0, 0.1); beep(1568, 0.08, 0.16); };
@@ -2167,12 +2231,38 @@ if (typeof document !== "undefined") {
     if (AC && AC.state === "suspended") AC.resume();
   }, { passive: true });
 
+  /* 説明テキストはモーダル: 表示中は盾が全タップを受け、閉じる操作だけ有効。
+     閉じた直後の同一タップで盤面のキノコを取らないよう、短い入力ガードも置く */
+  const bubbleShield = document.getElementById("bubble-shield");
+  let bubbleToken = 0;
+  let inputGuardUntil = 0;
   function showBubble(text, ms) {
-    bubble.textContent = text;
+    const tok = ++bubbleToken;
+    bubble.innerHTML = "";
+    bubble.appendChild(document.createTextNode(text));
+    const hint = document.createElement("span");
+    hint.className = "close-hint"; hint.textContent = "タップで とじる";
+    bubble.appendChild(hint);
     bubble.classList.remove("hidden");
-    if (ms) setTimeout(() => bubble.classList.add("hidden"), ms);
+    bubbleShield.classList.add("on");
+    if (ms) setTimeout(() => { if (tok === bubbleToken) hideBubble(); }, ms);
   }
-  function hideBubble() { bubble.classList.add("hidden"); }
+  function hideBubble() {
+    bubbleToken++;
+    bubble.classList.add("hidden");
+    bubbleShield.classList.remove("on");
+  }
+  function closeBubbleByTap(e) {
+    e.preventDefault(); e.stopPropagation();
+    inputGuardUntil = Date.now() + 400;
+    hideBubble();
+  }
+  bubbleShield.addEventListener("pointerdown", closeBubbleByTap);
+  bubbleShield.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); });
+  bubbleShield.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
+  bubble.addEventListener("pointerdown", closeBubbleByTap);
+  bubble.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); });
+  function inputGuarded() { return Date.now() < inputGuardUntil || bubbleShield.classList.contains("on"); }
 
   /* フィールドを可視領域（ヘッダーとフッターの間）に 2:3 で収める */
   function fitField() {
@@ -2203,6 +2293,7 @@ if (typeof document !== "undefined") {
       trayCap: P.tray.capacity,
       over: false, cleared: false,
       trayHintShown: false,
+      combo: 0,
       fixedHintShown: false,
       shrinkHintShown: false,
       creatures: [],
@@ -2238,7 +2329,7 @@ if (typeof document !== "undefined") {
     setupPondTurtles();
     fitField();
     updateRemain();
-    if (idx === 0 && attempt === 0) showBubble("お題のキノコを タップして 見つけてね！ちがうキノコは 下のトレイに はいるよ", 6000);
+    if (idx === 0 && attempt === 0) showBubble("お題の キノコや どうぶつを タップして 見つけてね！ちがうものは 下のトレイに はいるよ", 6000);
     else if (idx === 1) showBubble("かくれたキノコは、まえのものを うごかすと 見つかるよ", 5000);
     else if (idx === 2 && attempt === 0) showBubble("キノコの 下に キノコが かくれていることも あるよ。上のキノコを タップすると トレイに はいって 下が 出てくるよ", 6500);
     else if (idx === 10) showBubble("かわの ほとりにも キノコが あるよ。さりげなく ながれてくる キノコにも 気づいてね", 6500);
@@ -2471,13 +2562,19 @@ if (typeof document !== "undefined") {
   /* トレイ内の同種を自動収穫し、完了したお題を外して次を出す。安定するまで繰り返す */
   function settleQuests() {
     let autoCollected = 0;
+    const flights = []; // ストック→お題表示への飛翔（描画し直す前に座標を取る）
     let again = true, guard = 0;
     while (again && guard++ < 100) {
       again = false;
-      for (const q of S.active) {
+      for (let qi = 0; qi < S.active.length; qi++) {
+        const q = S.active[qi];
         while (q.count > 0) {
           const ti = S.tray.findIndex(t => t.type === q.type);
           if (ti < 0) break;
+          const item = S.tray[ti];
+          const slot = trayEl.children[ti];
+          const card = document.getElementById("quest-" + qi);
+          if (slot && card) flights.push({ img: item.img, from: slot.getBoundingClientRect(), to: card.getBoundingClientRect() });
           S.tray.splice(ti, 1);
           q.count--; S.remaining--; autoCollected++;
           again = true;
@@ -2493,17 +2590,22 @@ if (typeof document !== "undefined") {
     renderTray();
     renderQuests();
     updateRemain();
-    if (autoCollected > 0) {
-      seCollect();
-      const r = trayEl.getBoundingClientRect(), fr = field.getBoundingClientRect();
-      sparkleAt((r.left + r.width / 2 - fr.left) / fr.width * P.fieldW, P.fieldH - 4);
-    }
+    flights.forEach((f, i) => {
+      setTimeout(() => flyGhost(f.img, f.from, f.to), i * 110);
+      seCollect(comboHit(), i * 0.11);
+    });
+    if (autoCollected > 0 && !flights.length) seCollect(comboHit());
   }
 
-  /* 収穫の共通処理: type のキノコが1個収穫された */
-  function harvest(type) {
+  /* 収穫の共通処理: type が1個見つかった。srcRect/img があれば
+     見つけたキャラがお題表示（見つけるべきキャラ表示）へ飛んでいく */
+  function harvest(type, srcRect, img) {
     S.remaining--;
     const qi = S.active.findIndex(q => q.type === type);
+    if (qi >= 0 && srcRect && img) {
+      const card = document.getElementById("quest-" + qi);
+      if (card) flyGhost(img, srcRect, card.getBoundingClientRect());
+    }
     if (qi >= 0) {
       const q = S.active[qi];
       q.count--;
@@ -2539,6 +2641,7 @@ if (typeof document !== "undefined") {
   /* --- 保管トレイ --- */
   function storeToTray(type, img, srcEl) {
     if (!S || S.over) return;
+    comboReset(); // お題でないものを取ったらコンボは途切れる
     const r1 = srcEl ? srcEl.getBoundingClientRect() : null;
     S.tray.push({ type, img });
     renderTray();
@@ -2556,20 +2659,27 @@ if (typeof document !== "undefined") {
     }
   }
 
+  /* 見つけたキャラが目的地（お題カード／トレイ）へ弧を描いて飛ぶ */
   function flyGhost(img, r1, r2) {
     const g = document.createElement("img");
     g.src = img; g.className = "ghost"; g.alt = "";
-    g.style.left = r1.left + "px"; g.style.top = r1.top + "px";
-    g.style.width = r1.width + "px"; g.style.height = r1.height + "px";
+    const w0 = Math.max(r1.width, 30), h0 = w0 * (r1.height / Math.max(r1.width, 1));
+    g.style.left = (r1.left + r1.width / 2 - w0 / 2) + "px";
+    g.style.top = (r1.top + r1.height / 2 - h0 / 2) + "px";
+    g.style.width = w0 + "px"; g.style.height = h0 + "px";
+    g.style.transition = "none";
+    g.style.filter = "drop-shadow(0 4px 8px rgba(0,0,0,.3))";
     document.body.appendChild(g);
-    requestAnimationFrame(() => {
-      g.style.left = (r2.left + r2.width / 2 - r1.width * 0.18) + "px";
-      g.style.top = (r2.top + r2.height / 2 - r1.height * 0.18) + "px";
-      g.style.width = (r1.width * 0.36) + "px";
-      g.style.height = (r1.height * 0.36) + "px";
-      g.style.opacity = "0.85";
-    });
-    setTimeout(() => g.remove(), 500);
+    const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2);
+    const dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+    const lift = Math.min(90, Math.abs(dy) * 0.35 + 30);
+    const anim = g.animate([
+      { transform: "translate(0,0) scale(1.15)", opacity: 1 },
+      { transform: "translate(" + dx * 0.5 + "px," + (dy * 0.5 - lift) + "px) scale(0.95) rotate(-6deg)", opacity: 1, offset: 0.55 },
+      { transform: "translate(" + dx + "px," + dy + "px) scale(0.42)", opacity: 0.9 },
+    ], { duration: 520, easing: "cubic-bezier(.3,.7,.4,1)" });
+    anim.onfinish = () => g.remove();
+    setTimeout(() => g.remove(), 700);
   }
 
   /* --- 森ステージ: キノコのタップ --- */
@@ -2590,25 +2700,26 @@ if (typeof document !== "undefined") {
   }
 
   function tapMushroom(m) {
-    if (m.collected || !S || S.over || S.cleared) return;
-    hideBubble();
+    if (m.collected || !S || S.over || S.cleared || inputGuarded()) return;
     if (isBlocked(m)) {
-      // まだ隠れている: 遮蔽者（物 or 上のキノコ）を揺らして気づかせる
+      // まだ隠れている: 遮蔽者（物 or 上のキノコ）を揺らして気づかせる（ミス扱い）
       const b = actionableBlocker(m);
       if (b) shakeEl(b.ref.el);
+      comboReset();
       seWrong();
       return;
     }
     const qi = S.active.findIndex(q => q.type === m.type);
     if (qi >= 0) {
-      // 収穫
+      // 収穫: コンボ音＋お題表示へ飛ぶ
       m.collected = true;
+      const r1 = m.el.getBoundingClientRect();
       m.el.classList.add("collected");
       sparkleAt(m.x + m.w / 2, m.y + m.h / 2);
-      seCollect();
+      seCollect(comboHit());
       const el = m.el;
       setTimeout(() => el.remove(), 300);
-      harvest(m.type);
+      harvest(m.type, r1, m.img);
     } else {
       // お題でないキノコは保管トレイへ（任意移動はできない）
       m.collected = true;
@@ -2695,7 +2806,7 @@ if (typeof document !== "undefined") {
       el.addEventListener("pointerdown", () => { wasLit = litAtDown(); });
       el.addEventListener("pointerup", e => {
         const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
-        if (moved < 12 && Date.now() - st < 500 && wasLit) {
+        if (moved < 12 && Date.now() - st < 500 && wasLit && !inputGuarded()) {
           // 画像の透明部分（幹の横など）で見えているキノコをタップした場合はそちらを優先
           if (tryTapThroughObject(o, e.clientX, e.clientY)) return;
           if (o.shrinkable) {
@@ -2731,6 +2842,7 @@ if (typeof document !== "undefined") {
     }
     let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0, moved = false;
     el.addEventListener("pointerdown", e => {
+      if (inputGuarded()) return;
       if (!litAtDown()) return; // 暗闇の中の軽い物はドラッグできない（明かり移動に譲る）
       dragging = true; moved = false;
       startX = e.clientX; startY = e.clientY; origX = o.x; origY = o.y;
@@ -2756,7 +2868,7 @@ if (typeof document !== "undefined") {
       el.classList.remove("dragging");
       if (!moved) {
         // 画像の透明部分で見えているキノコをタップした場合はそちらを優先
-        if (tryTapThroughObject(o, e.clientX, e.clientY)) { hideBubble(); return; }
+        if (tryTapThroughObject(o, e.clientX, e.clientY)) return;
         // タップ = 少しずらす（ナッジ）
         const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
         const ang = Math.atan2(cy - P.fieldH / 2, cx - P.fieldW / 2) + (Math.random() - 0.5);
@@ -2769,7 +2881,6 @@ if (typeof document !== "undefined") {
       } else {
         checkReveals();
       }
-      hideBubble();
     };
     el.addEventListener("pointerup", endDrag);
     el.addEventListener("pointercancel", endDrag);
@@ -2885,18 +2996,18 @@ if (typeof document !== "undefined") {
   }
 
   function tapFlowItem(it) {
-    if (it.gone || it.sunk || !S || S.over || S.cleared) return;
-    hideBubble();
+    if (it.gone || it.sunk || !S || S.over || S.cleared || inputGuarded()) return;
     const qi = S.active.findIndex(q => q.type === it.type);
     it.gone = true;
     S.flowItems = S.flowItems.filter(x => x !== it);
     if (qi >= 0) {
+      const r1 = it.el.getBoundingClientRect();
       it.el.classList.add("collected");
       sparkleAt(it.cx, it.cy);
-      seCollect();
+      seCollect(comboHit());
       const el = it.el;
       setTimeout(() => el.remove(), 300);
-      harvest(it.type);
+      harvest(it.type, r1, it.img);
     } else {
       storeToTray(it.type, it.img, it.el);
       it.el.remove();
@@ -2965,19 +3076,19 @@ if (typeof document !== "undefined") {
   }
 
   function tapCarryItem(it) {
-    if (it.gone || !S || S.over || S.cleared) return;
-    hideBubble();
+    if (it.gone || !S || S.over || S.cleared || inputGuarded()) return;
     it.gone = true;
     S.carryItem = null;
     S.carryDone = true;
     const qi = S.active.findIndex(q => q.type === it.type);
     if (qi >= 0) {
+      const r1 = it.el.getBoundingClientRect();
       it.el.classList.add("collected");
       sparkleAt(it.x + 8.5, it.y + 5);
-      seCollect();
+      seCollect(comboHit());
       const el = it.el;
       setTimeout(() => el.remove(), 300);
-      harvest(it.type);
+      harvest(it.type, r1, it.img);
     } else {
       storeToTray(it.type, it.img, it.el);
       it.el.remove();
@@ -3059,16 +3170,16 @@ if (typeof document !== "undefined") {
   }
 
   function tapPondTurtle(it) {
-    if (!it.has || it.sunk || !S || S.over || S.cleared) return;
-    hideBubble();
+    if (!it.has || it.sunk || !S || S.over || S.cleared || inputGuarded()) return;
     it.has = false;
     const mushImg = it.el.querySelector(".tmush");
+    const r1 = mushImg ? mushImg.getBoundingClientRect() : it.el.getBoundingClientRect();
     if (mushImg) mushImg.style.display = "none";
     const qi = S.active.findIndex(q => q.type === it.type);
     if (qi >= 0) {
       sparkleAt(it.x, it.y - 4);
-      seCollect();
-      harvest(it.type);
+      seCollect(comboHit());
+      harvest(it.type, r1, it.img);
     } else {
       storeToTray(it.type, it.img, it.el);
     }
@@ -3097,11 +3208,12 @@ if (typeof document !== "undefined") {
         ph: Math.random() * 6.28, sp: 0.45 + Math.random() * 0.4, amp: 9 + Math.random() * 9,
       });
     }
-    if (P.creatures.bug) {
+    const nBugs = P.creatures.bugs != null ? P.creatures.bugs : (P.creatures.bug ? 1 : 0);
+    for (let i = 0; i < nBugs; i++) {
       const el = mk(P.fx.bug, 7, 290);
       S.creatures.push({
         kind: "bug", el,
-        bx: 12 + Math.random() * 65, by: 112 + Math.random() * 24,
+        bx: 12 + Math.random() * 65, by: 100 + Math.random() * 36,
         ph: Math.random() * 6.28, sp: 0.8 + Math.random() * 0.5,
       });
     }
@@ -3311,6 +3423,7 @@ if (typeof document !== "undefined") {
     attempt++; loadStage(stageIdx);
   });
 
+  document.getElementById("build-label").textContent = P.buildId || "";
   loadStage(0);
   fitField();
   setTimeout(fitField, 120);
