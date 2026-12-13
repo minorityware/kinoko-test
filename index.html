@@ -48,6 +48,38 @@
   }
   .quest-card .cnt.pop { animation:pop .3s ease; }
   .quest-card.done { animation:card-done .45s ease forwards; border-color:#7bc47f; background:#eaffea; }
+  /* お題の右の広告箱: タップで広告→お題が1つ解放される */
+  .quest-card.quest-ad {
+    background:#2b2b2b; border-color:#111; color:#fff; cursor:pointer; justify-content:center; gap:4px;
+  }
+  .quest-card.quest-ad .ad-ico { font-size:26px; line-height:1; }
+  .quest-card.quest-ad .ad-txt { font-size:12px; font-weight:800; line-height:1.25; text-align:center; }
+  .quest-card.quest-ad:active { transform:scale(.95); }
+  /* たからもの（コレクションキャラ）: 条件達成で出現し、光って浮かぶ */
+  .treasure {
+    position:absolute; z-index:900; cursor:pointer;
+    animation:treasure-float 1.6s ease-in-out infinite alternate;
+    filter:drop-shadow(0 0 10px rgba(255,215,64,.95)) drop-shadow(0 4px 6px rgba(0,0,0,.3));
+  }
+  .treasure img { width:100%; display:block; pointer-events:none; -webkit-user-drag:none; }
+  @keyframes treasure-float { from { transform:translateY(0) scale(1); } to { transform:translateY(-6%) scale(1.06); } }
+  /* コレクション画面 */
+  #collection-overlay { z-index:1150; }
+  #collection-panel { width:min(92vw,420px); max-height:88svh; display:flex; flex-direction:column; }
+  #collection-grid {
+    display:grid; grid-template-columns:repeat(5,1fr); gap:8px; overflow-y:auto;
+    padding:4px 2px; margin-bottom:10px; -webkit-overflow-scrolling:touch;
+  }
+  .col-cell {
+    background:#fff; border:2px solid #e3cf9f; border-radius:12px; padding:5px 2px 4px;
+    display:flex; flex-direction:column; align-items:center; gap:2px; min-height:76px;
+  }
+  .col-cell img { height:44px; max-width:92%; object-fit:contain; pointer-events:none; }
+  .col-cell .col-name { font-size:9.5px; font-weight:700; color:#5b4226; line-height:1.2; text-align:center; }
+  .col-cell.locked { background:#efe9da; }
+  .col-cell.locked img { filter:brightness(0); opacity:.32; }
+  .col-cell.locked .col-name { color:#a08b62; }
+  .col-cell .col-count { font-size:10px; font-weight:800; color:#c2543a; }
   @keyframes card-in { from { transform:translateY(-14px); opacity:0; } to { transform:none; opacity:1; } }
   @keyframes card-done { 40% { transform:scale(1.12); } to { transform:scale(.6); opacity:0; } }
   @keyframes pop { 40% { transform:scale(1.45); } }
@@ -297,7 +329,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213h",
+  "buildId": "TEST 2026-1213i",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -314,8 +346,46 @@
     "seVolume": 1.0,
     "bgm": {
       "tempo": 72,
-      "chords": [[261.63, 329.63, 392.0], [220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66]],
-      "melody": [523.25, 0, 659.25, 587.33, 523.25, 0, 440.0, 0, 349.23, 0, 440.0, 523.25, 587.33, 0, 493.88, 0]
+      "chords": [
+        [
+          261.63,
+          329.63,
+          392.0
+        ],
+        [
+          220.0,
+          261.63,
+          329.63
+        ],
+        [
+          174.61,
+          220.0,
+          261.63
+        ],
+        [
+          196.0,
+          246.94,
+          293.66
+        ]
+      ],
+      "melody": [
+        523.25,
+        0,
+        659.25,
+        587.33,
+        523.25,
+        0,
+        440.0,
+        0,
+        349.23,
+        0,
+        440.0,
+        523.25,
+        587.33,
+        0,
+        493.88,
+        0
+      ]
     }
   },
   "test": {
@@ -337,7 +407,9 @@
   "ads": {
     "interstitialEveryClears": 3,
     "interstitialSeconds": 3,
-    "rewardedSeconds": 3
+    "rewardedSeconds": 3,
+    "questUnlock": true,
+    "questAdMaxActive": 5
   },
   "tutorial": {
     "enabled": true
@@ -362,7 +434,19 @@
     "guaranteedAnimalTypes": 2
   },
   "combo": {
-    "scaleSemitones": [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24],
+    "scaleSemitones": [
+      0,
+      2,
+      4,
+      7,
+      9,
+      12,
+      14,
+      16,
+      19,
+      21,
+      24
+    ],
     "maxSteps": 10
   },
   "creatures": {
@@ -669,7 +753,11 @@
       "aspect": 1.434,
       "animal": true,
       "sizeMul": 0.95,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond"
+      ]
     },
     {
       "id": "animal_bug",
@@ -678,7 +766,11 @@
       "aspect": 1.324,
       "animal": true,
       "sizeMul": 0.8,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond"
+      ]
     },
     {
       "id": "animal_turtle",
@@ -687,7 +779,10 @@
       "aspect": 1.81,
       "animal": true,
       "sizeMul": 1.3,
-      "worlds": ["river", "pond"]
+      "worlds": [
+        "river",
+        "pond"
+      ]
     },
     {
       "id": "animal_rikugame",
@@ -696,7 +791,9 @@
       "aspect": 1.45,
       "animal": true,
       "sizeMul": 1.15,
-      "worlds": ["forest"]
+      "worlds": [
+        "forest"
+      ]
     },
     {
       "id": "animal_risu",
@@ -705,19 +802,25 @@
       "aspect": 0.9,
       "animal": true,
       "sizeMul": 0.95,
-      "worlds": ["forest"]
+      "worlds": [
+        "forest"
+      ]
     },
     {
       "id": "animal_nezumi",
       "night": true,
-      "eyeY": 0.30,
+      "eyeY": 0.3,
       "eyeSpread": 0.16,
       "name": "ネズミ",
       "img": "assets/animal_nezumi.png",
       "aspect": 0.847,
       "animal": true,
       "sizeMul": 0.8,
-      "worlds": ["forest"]
+      "worlds": [
+        "forest",
+        "cave"
+      ],
+      "cave": true
     },
     {
       "id": "animal_araiguma",
@@ -729,7 +832,9 @@
       "aspect": 0.866,
       "animal": true,
       "sizeMul": 1.2,
-      "worlds": ["forest"]
+      "worlds": [
+        "forest"
+      ]
     },
     {
       "id": "animal_kuma",
@@ -738,7 +843,9 @@
       "aspect": 0.632,
       "animal": true,
       "sizeMul": 1.4,
-      "worlds": ["forest"]
+      "worlds": [
+        "forest"
+      ]
     },
     {
       "id": "animal_bird",
@@ -747,20 +854,30 @@
       "aspect": 1.121,
       "animal": true,
       "sizeMul": 0.9,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond"
+      ]
     },
     {
       "id": "animal_fukurou",
       "night": true,
-      "eyeY": 0.30,
+      "eyeY": 0.3,
       "eyeSpread": 0.18,
       "name": "フクロウ",
       "img": "assets/animal_fukurou.png",
       "aspect": 0.747,
       "animal": true,
       "sizeMul": 1.05,
-      "worlds": ["forest", "river", "pond"],
-      "perchOnly": true
+      "worlds": [
+        "forest",
+        "river",
+        "pond",
+        "cave"
+      ],
+      "perchOnly": true,
+      "cave": true
     },
     {
       "id": "animal_koumori",
@@ -771,9 +888,15 @@
       "night": true,
       "nightOnly": true,
       "eyeY": 0.38,
-      "eyeSpread": 0.10,
+      "eyeSpread": 0.1,
       "sizeMul": 1.3,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond",
+        "cave"
+      ],
+      "cave": true
     },
     {
       "id": "animal_tanuki",
@@ -783,10 +906,14 @@
       "animal": true,
       "night": true,
       "nightOnly": true,
-      "eyeY": 0.30,
+      "eyeY": 0.3,
       "eyeSpread": 0.17,
       "sizeMul": 1.2,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond"
+      ]
     },
     {
       "id": "animal_kitsune",
@@ -799,7 +926,11 @@
       "eyeY": 0.34,
       "eyeSpread": 0.17,
       "sizeMul": 1.15,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond"
+      ]
     },
     {
       "id": "animal_hebi",
@@ -812,7 +943,13 @@
       "eyeY": 0.24,
       "eyeSpread": 0.16,
       "sizeMul": 1.05,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond",
+        "cave"
+      ],
+      "cave": true
     },
     {
       "id": "animal_tokage",
@@ -825,7 +962,13 @@
       "eyeY": 0.28,
       "eyeSpread": 0.18,
       "sizeMul": 0.95,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond",
+        "cave"
+      ],
+      "cave": true
     },
     {
       "id": "animal_obake",
@@ -838,7 +981,13 @@
       "eyeY": 0.42,
       "eyeSpread": 0.17,
       "sizeMul": 1.1,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond",
+        "cave"
+      ],
+      "cave": true
     },
     {
       "id": "animal_bird_fly",
@@ -847,8 +996,40 @@
       "aspect": 1.169,
       "animal": true,
       "sizeMul": 0.95,
-      "worlds": ["forest", "river", "pond"],
+      "worlds": [
+        "forest",
+        "river",
+        "pond"
+      ],
       "roamOnly": true
+    },
+    {
+      "id": "animal_kumo",
+      "name": "クモ",
+      "img": "assets/animal_kumo.png",
+      "aspect": 1.726,
+      "animal": true,
+      "cave": true,
+      "eyeY": 0.45,
+      "eyeSpread": 0.18,
+      "sizeMul": 1.15,
+      "worlds": [
+        "cave"
+      ]
+    },
+    {
+      "id": "animal_mogura",
+      "name": "モグラ",
+      "img": "assets/animal_mogura.png",
+      "aspect": 1.318,
+      "animal": true,
+      "cave": true,
+      "eyeY": 0.38,
+      "eyeSpread": 0.16,
+      "sizeMul": 1.2,
+      "worlds": [
+        "cave"
+      ]
     }
   ],
   "kinGroups": [
@@ -890,7 +1071,8 @@
         "forest",
         "river",
         "pond"
-      ]
+      ],
+      "name": "木"
     },
     {
       "id": "tree_pine",
@@ -900,7 +1082,12 @@
       "occluder": true,
       "heavy": true,
       "shrinkable": true,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond"
+      ],
+      "name": "まつの木"
     },
     {
       "id": "tree_sakura",
@@ -910,7 +1097,12 @@
       "occluder": true,
       "heavy": true,
       "shrinkable": true,
-      "worlds": ["forest", "river", "pond"]
+      "worlds": [
+        "forest",
+        "river",
+        "pond"
+      ],
+      "name": "さくらの木"
     },
     {
       "id": "stump",
@@ -923,7 +1115,8 @@
         "forest",
         "river",
         "pond"
-      ]
+      ],
+      "name": "切り株"
     },
     {
       "id": "rock",
@@ -937,7 +1130,8 @@
         "river",
         "pond",
         "cave"
-      ]
+      ],
+      "name": "岩"
     },
     {
       "id": "bush",
@@ -949,7 +1143,8 @@
         "forest",
         "river",
         "pond"
-      ]
+      ],
+      "name": "茂み"
     },
     {
       "id": "leafpile",
@@ -961,7 +1156,8 @@
         "forest",
         "river",
         "pond"
-      ]
+      ],
+      "name": "落ち葉"
     },
     {
       "id": "fern",
@@ -973,7 +1169,8 @@
         "forest",
         "river",
         "pond"
-      ]
+      ],
+      "name": "シダ"
     },
     {
       "id": "log",
@@ -986,7 +1183,8 @@
         "forest",
         "river",
         "pond"
-      ]
+      ],
+      "name": "丸太"
     },
     {
       "id": "flowers",
@@ -998,7 +1196,8 @@
         "forest",
         "river",
         "pond"
-      ]
+      ],
+      "name": "花"
     },
     {
       "id": "stalagmite",
@@ -1009,7 +1208,8 @@
       "heavy": true,
       "worlds": [
         "cave"
-      ]
+      ],
+      "name": "石筍"
     },
     {
       "id": "crystal",
@@ -1020,7 +1220,8 @@
       "heavy": true,
       "worlds": [
         "cave"
-      ]
+      ],
+      "name": "水晶"
     },
     {
       "id": "rubble",
@@ -1030,7 +1231,8 @@
       "occluder": true,
       "worlds": [
         "cave"
-      ]
+      ],
+      "name": "がれき"
     },
     {
       "id": "glowmoss",
@@ -1040,7 +1242,8 @@
       "occluder": true,
       "worlds": [
         "cave"
-      ]
+      ],
+      "name": "光る苔"
     }
   ],
   "stageParams": [
@@ -1413,7 +1616,393 @@
       "birdCarry": false,
       "special": true
     }
-  ]
+  ],
+  "difficulty": {
+    "labels": [
+      "普通",
+      "ちょっと難しい",
+      "難しい",
+      "すごく難しい"
+    ],
+    "rampLevels": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3
+    ],
+    "cycleLevels": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "rateMul": [
+      0.7,
+      1.0,
+      1.15,
+      1.3
+    ],
+    "maxRate": 0.25
+  },
+  "collection": {
+    "items": [
+      {
+        "id": "cat",
+        "name": "ねこフィギュア",
+        "img": "assets/col_cat.png",
+        "aspect": 0.659,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "dog",
+        "name": "いぬフィギュア",
+        "img": "assets/col_dog.png",
+        "aspect": 0.741,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "rabbit",
+        "name": "うさぎフィギュア",
+        "img": "assets/col_rabbit.png",
+        "aspect": 0.552,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "panda",
+        "name": "パンダフィギュア",
+        "img": "assets/col_panda.png",
+        "aspect": 0.646,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "penguin",
+        "name": "ペンギンフィギュア",
+        "img": "assets/col_penguin.png",
+        "aspect": 0.732,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "frog",
+        "name": "かえるフィギュア",
+        "img": "assets/col_frog.png",
+        "aspect": 0.787,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "seaturtle",
+        "name": "ウミガメフィギュア",
+        "img": "assets/col_seaturtle.png",
+        "aspect": 1.519,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "owl",
+        "name": "フクロウフィギュア",
+        "img": "assets/col_owl.png",
+        "aspect": 0.701,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "fox",
+        "name": "きつねフィギュア",
+        "img": "assets/col_fox.png",
+        "aspect": 0.77,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "bear",
+        "name": "くまフィギュア",
+        "img": "assets/col_bear.png",
+        "aspect": 0.585,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "elephant",
+        "name": "ぞうフィギュア",
+        "img": "assets/col_elephant.png",
+        "aspect": 0.987,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "giraffe",
+        "name": "きりんフィギュア",
+        "img": "assets/col_giraffe.png",
+        "aspect": 0.543,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "hedgehog",
+        "name": "ハリネズミフィギュア",
+        "img": "assets/col_hedgehog.png",
+        "aspect": 1.069,
+        "cat": "どうぶつフィギュア"
+      },
+      {
+        "id": "car_red",
+        "name": "あかいミニカー",
+        "img": "assets/col_car_red.png",
+        "aspect": 1.505,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "car_blue",
+        "name": "あおいミニカー",
+        "img": "assets/col_car_blue.png",
+        "aspect": 1.493,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "taxi",
+        "name": "タクシーのミニカー",
+        "img": "assets/col_taxi.png",
+        "aspect": 1.434,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "bus",
+        "name": "バスのミニカー",
+        "img": "assets/col_bus.png",
+        "aspect": 1.527,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "scooter",
+        "name": "スクーターのミニカー",
+        "img": "assets/col_scooter.png",
+        "aspect": 1.418,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "truck",
+        "name": "トラックのミニカー",
+        "img": "assets/col_truck.png",
+        "aspect": 1.725,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "firetruck",
+        "name": "しょうぼうしゃのミニカー",
+        "img": "assets/col_firetruck.png",
+        "aspect": 1.693,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "train",
+        "name": "きしゃのミニカー",
+        "img": "assets/col_train.png",
+        "aspect": 1.482,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "airplane",
+        "name": "ひこうきのミニカー",
+        "img": "assets/col_airplane.png",
+        "aspect": 1.716,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "sailboat",
+        "name": "ヨットのミニカー",
+        "img": "assets/col_sailboat.png",
+        "aspect": 0.899,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "bicycle",
+        "name": "じてんしゃのミニカー",
+        "img": "assets/col_bicycle.png",
+        "aspect": 1.486,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "balloon",
+        "name": "ききゅうのミニカー",
+        "img": "assets/col_balloon.png",
+        "aspect": 0.711,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "helicopter",
+        "name": "ヘリコプターのミニカー",
+        "img": "assets/col_helicopter.png",
+        "aspect": 1.47,
+        "cat": "ミニカー・のりもの"
+      },
+      {
+        "id": "key",
+        "name": "きんのカギ",
+        "img": "assets/col_key.png",
+        "aspect": 0.497,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "ring",
+        "name": "ゆびわ",
+        "img": "assets/col_ring.png",
+        "aspect": 0.934,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "necklace",
+        "name": "パールのネックレス",
+        "img": "assets/col_necklace.png",
+        "aspect": 1.009,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "bracelet",
+        "name": "ビーズのブレスレット",
+        "img": "assets/col_bracelet.png",
+        "aspect": 1.082,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "hairpin",
+        "name": "ほしのヘアピン",
+        "img": "assets/col_hairpin.png",
+        "aspect": 0.722,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "ribbon",
+        "name": "ピンクのリボン",
+        "img": "assets/col_ribbon.png",
+        "aspect": 1.12,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "button",
+        "name": "あかいボタン",
+        "img": "assets/col_button.png",
+        "aspect": 0.996,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "coin",
+        "name": "きんのコイン",
+        "img": "assets/col_coin.png",
+        "aspect": 1.004,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "envelope",
+        "name": "ハートのてがみ",
+        "img": "assets/col_envelope.png",
+        "aspect": 1.408,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "pocketwatch",
+        "name": "かいちゅうどけい",
+        "img": "assets/col_pocketwatch.png",
+        "aspect": 0.712,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "glasses",
+        "name": "まるいメガネ",
+        "img": "assets/col_glasses.png",
+        "aspect": 2.24,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "umbrella",
+        "name": "しましまのかさ",
+        "img": "assets/col_umbrella.png",
+        "aspect": 0.706,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "teacup",
+        "name": "ティーカップ",
+        "img": "assets/col_teacup.png",
+        "aspect": 1.346,
+        "cat": "アクセサリー・こもの"
+      },
+      {
+        "id": "candle",
+        "name": "ろうそく",
+        "img": "assets/col_candle.png",
+        "aspect": 0.588,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "lantern",
+        "name": "ランタン",
+        "img": "assets/col_lantern.png",
+        "aspect": 0.631,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "book",
+        "name": "えほん",
+        "img": "assets/col_book.png",
+        "aspect": 1.05,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "pencil",
+        "name": "えんぴつ",
+        "img": "assets/col_pencil.png",
+        "aspect": 5.657,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "dice",
+        "name": "サイコロ",
+        "img": "assets/col_dice.png",
+        "aspect": 1.741,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "marble",
+        "name": "ビーだま",
+        "img": "assets/col_marble.png",
+        "aspect": 0.996,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "bell",
+        "name": "きんのベル",
+        "img": "assets/col_bell.png",
+        "aspect": 0.781,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "musicbox",
+        "name": "オルゴール",
+        "img": "assets/col_musicbox.png",
+        "aspect": 1.417,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "snowglobe",
+        "name": "スノードーム",
+        "img": "assets/col_snowglobe.png",
+        "aspect": 0.83,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "compass",
+        "name": "コンパス",
+        "img": "assets/col_compass.png",
+        "aspect": 0.749,
+        "cat": "くらしのこもの"
+      },
+      {
+        "id": "magnifier",
+        "name": "むしめがね",
+        "img": "assets/col_magnifier.png",
+        "aspect": 1.0,
+        "cat": "くらしのこもの"
+      }
+    ],
+    "treasureW": 16
+  }
 }
 </script>
 </head>
@@ -1424,6 +2013,7 @@
       <button class="nav-btn" id="prev-stage" aria-label="前のステージ">◀</button>
       <div id="stage-label">ステージ 1</div>
       <button class="nav-btn" id="next-stage" aria-label="次のステージ">▶</button>
+      <button class="nav-btn" id="collection-btn" aria-label="コレクション">🎁</button>
       <button class="nav-btn" id="tutorial-btn" aria-label="あそびかた">？</button>
     </div>
     <div id="quests"></div>
@@ -1464,6 +2054,7 @@
     <button id="opening-start" style="display:block;width:100%;height:54px;border-radius:27px;border:none;cursor:pointer;background:linear-gradient(#8fd07a,#5da244);color:#fff;font-size:20px;font-weight:800;box-shadow:0 4px 0 #437434;">▶ はじめる</button>
     <button id="opening-first" style="display:none;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">ステージ1から</button>
     <button id="opening-tutorial" style="display:block;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">？ あそびかた</button>
+    <button id="opening-collection" style="display:block;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">🎁 コレクション</button>
     <div id="opening-progress"></div>
   </div>
 </div>
@@ -1489,11 +2080,20 @@
   </div>
 </div>
 
+<div id="collection-overlay" class="overlay hidden">
+  <div class="panel" id="collection-panel">
+    <h2>🎁 コレクション</h2>
+    <p id="collection-count"></p>
+    <div id="collection-grid"></div>
+    <button class="big-btn" id="collection-close">とじる</button>
+  </div>
+</div>
+
 <div id="over-overlay" class="overlay hidden">
   <div class="panel">
     <h2>🧺 トレイが いっぱい！</h2>
     <p id="over-text">ほかんトレイが いっぱいに なってしまった！</p>
-    <button class="big-btn" id="over-continue">📺 広告を見て +3枠で つづける</button>
+    <button class="big-btn" id="over-continue">📺 広告を見て +1枠で つづける</button>
     <button class="sub-btn" id="over-retry">ステージを やりなおす</button>
   </div>
 </div>
@@ -1676,6 +2276,115 @@ const GameCore = (() => {
     if (!lantern) return true;
     return Math.hypot(x - lx, y - ly) <= lantern.radius;
   }
+  /* --- 難易度曲線 ---
+     ステージが進むにつれて上がり（rampLevels）、一定の難易度まで達したら
+     「普通→ちょっと難しい→難しい→すごく難しい」（cycleLevels）の繰り返しになる。
+     段階は隠れ・重なり・半隠れの率に倍率として効く（個数・お題数は変えない）。 */
+  function difficultyOf(P, stageIdx) {
+    const D = (P && P.difficulty) || {};
+    const labels = D.labels && D.labels.length ? D.labels : ["普通", "ちょっと難しい", "難しい", "すごく難しい"];
+    const ramp = D.rampLevels && D.rampLevels.length ? D.rampLevels : [0, 0, 1, 1, 2, 2, 3, 3];
+    const cycle = D.cycleLevels && D.cycleLevels.length ? D.cycleLevels : [0, 1, 2, 3];
+    const level = stageIdx < ramp.length ? ramp[stageIdx]
+      : cycle[(stageIdx - ramp.length) % cycle.length];
+    const muls = D.rateMul && D.rateMul.length ? D.rateMul : [0.7, 1.0, 1.15, 1.3];
+    return { level, label: labels[Math.min(level, labels.length - 1)],
+             rateMul: muls[Math.min(level, muls.length - 1)],
+             maxRate: D.maxRate != null ? D.maxRate : 0.25 };
+  }
+
+  /* --- たからもの（コレクション）の出現条件 ---
+     ドルアーガの塔の宝のように、ステージごとに違う条件を満たすと
+     コレクションキャラが盤面に出現し、タップで回収できる。
+     条件はそのステージで達成可能なものだけから選ぶ。ヒントは3段階。 */
+  function treasureOf(P, stageIdx, seed, gen) {
+    const items = (P.collection && P.collection.items) || [];
+    if (!items.length) return null;
+    const rnd = mulberry32((seed ^ 0x9e3779b9) >>> 0);
+    const item = items[Math.floor(rnd() * items.length)];
+    const typeById = Object.fromEntries(P.types.map(t => [t.id, t]));
+    const objById = Object.fromEntries(P.objects.map(o => [o.id, o]));
+    const questTypes = gen.quests.map(q => q.type);
+    const pickQ = () => questTypes[Math.floor(rnd() * questTypes.length)];
+    const nameOf = id => (typeById[id] && typeById[id].name) || id;
+    const pool = [];
+    { const t = pickQ();
+      pool.push({ kind: "firstType", targetType: t, hints: [
+        "たからものの ヒミツ: さいしょの ひとつが たいせつだよ",
+        "たからものの ヒミツ: さいしょに とる子の しゅるいが きまっているよ",
+        "たからものの ヒミツ: さいしょに「" + nameOf(t) + "」を とってね"] }); }
+    pool.push({ kind: "noTrayStreak", n: 5, hints: [
+      "たからものの ヒミツ: つづけて とることが たいせつだよ",
+      "たからものの ヒミツ: トレイに しまわずに つづけて とってね",
+      "たからものの ヒミツ: お題の子を 5こ つづけて とってね"] });
+    pool.push({ kind: "questComplete", hints: [
+      "たからものの ヒミツ: お題を そろえることが たいせつだよ",
+      "たからものの ヒミツ: お題カードを 1まい ぜんぶ そろえてね",
+      "たからものの ヒミツ: どれか1つの お題を 全部 集めると 出てくるよ"] });
+    pool.push({ kind: "trayAuto", hints: [
+      "たからものの ヒミツ: トレイの子にも 出番があるよ",
+      "たからものの ヒミツ: トレイに しまった子が お題に なると…",
+      "たからものの ヒミツ: トレイの子が 自動で 出ていくように してね"] });
+    pool.push({ kind: "timeCount", n: 8, seconds: 90, hints: [
+      "たからものの ヒミツ: はやさも たいせつだよ",
+      "たからものの ヒミツ: ステージの はじめに たくさん とってね",
+      "たからものの ヒミツ: はじまって 90びょう いないに お題を 8こ とってね"] });
+    if (gen.objects.length) {
+      const o = gen.objects[Math.floor(rnd() * gen.objects.length)];
+      const oname = (objById[o.id] && objById[o.id].name) || o.id;
+      pool.push({ kind: "tapObject", targetObject: o.id, hints: [
+        "たからものの ヒミツ: 盤面の 物にも ヒミツが あるよ",
+        "たからものの ヒミツ: ある物を タップすると 出てくるよ",
+        "たからものの ヒミツ:「" + oname + "」を タップしてね"] });
+    }
+    if (gen.mushrooms.some(m => m.halfHiddenBy))
+      pool.push({ kind: "halfHide", hints: [
+        "たからものの ヒミツ: かくれた子が カギだよ",
+        "たからものの ヒミツ: 物の かげから はんぶん 見えている子を…",
+        "たからものの ヒミツ: はんぶん かくれた子を 1こ とってね"] });
+    if (gen.mushrooms.some(m => m.coveredBy != null))
+      pool.push({ kind: "stackDig", hints: [
+        "たからものの ヒミツ: かさなった下にも ヒミツが あるよ",
+        "たからものの ヒミツ: 上の子を どかして 下の子を…",
+        "たからものの ヒミツ: キノコの 下に かくれていた子を 1こ とってね"] });
+    if ((gen.roamers || []).length)
+      pool.push({ kind: "roamer", hints: [
+        "たからものの ヒミツ: うごきまわる子が カギだよ",
+        "たからものの ヒミツ: とんだり あるいたり している子を…",
+        "たからものの ヒミツ: うごきまわる どうぶつを 1こ つかまえてね"] });
+    if (gen.carried)
+      pool.push({ kind: "carry", hints: [
+        "たからものの ヒミツ: そらにも ヒミツが あるよ",
+        "たからものの ヒミツ: 鳥が はこんでくる子を…",
+        "たからものの ヒミツ: 鳥に はこばれている子を つかまえてね"] });
+    if ((gen.flow || []).length)
+      pool.push({ kind: "flow", hints: [
+        "たからものの ヒミツ: 川の ながれが カギだよ",
+        "たからものの ヒミツ: ながれてくる子を…",
+        "たからものの ヒミツ: 川を ながれてくる子を 1こ とってね"] });
+    if ((gen.turtles || []).length)
+      pool.push({ kind: "pond", hints: [
+        "たからものの ヒミツ: 池の うえにも ヒミツが あるよ",
+        "たからものの ヒミツ: うかんでいる子を…",
+        "たからものの ヒミツ: 池に うかんでいる子を 1こ とってね"] });
+    if (gen.night)
+      pool.push({ kind: "nightEyes", hints: [
+        "たからものの ヒミツ: よるの 目が カギだよ",
+        "たからものの ヒミツ: くらい ところで 光る目を 月明かりで…",
+        "たからものの ヒミツ: 目が 光っている どうぶつに 月明かりを 当ててね"] });
+    if (gen.quests.length > gen.slots)
+      pool.push({ kind: "adQuest", hints: [
+        "たからものの ヒミツ: お題の 右がわにも ヒミツが あるよ",
+        "たからものの ヒミツ: 広告で お題を 解放すると…",
+        "たからものの ヒミツ: お題の 右の 黒い箱から 広告を 見て お題を 解放してね"] });
+    pool.push({ kind: "trayAd", hints: [
+      "たからものの ヒミツ: トレイにも ヒミツが あるよ",
+      "たからものの ヒミツ: 黒いトレイ枠を 解放すると…",
+      "たからものの ヒミツ: トレイの 黒い枠を タップして 広告で 解放してね"] });
+    const cond = pool[Math.floor(rnd() * pool.length)];
+    return { itemId: item.id, condition: cond, hints: cond.hints };
+  }
+
   /* 川の中心線 x（UIの riverX と同じ補間。生成時に陸の配置を水際から外すために使う） */
   function riverCenterX(P, y) {
     const pts = (P.river && P.river.pathX) || [[0, 47], [150, 33]];
@@ -1783,9 +2492,9 @@ const GameCore = (() => {
     // worlds 指定のある種類はそのワールドでのみ登場する（例: ひかりは洞窟専用）。
     // 夜専用キャラ（コウモリ・タヌキ・キツネ・ヘビ・トカゲ・おばけ）は夜ステージだけ、
     // 夜ステージの動物は夜行性（night:true）だけに絞る
-    const allIds = P.types.filter(t => !t.roamOnly && !t.perchOnly &&
+    const allIds = P.types.filter(t => !t.roamOnly && (!t.perchOnly || world === "cave") &&
       (!t.worlds || t.worlds.indexOf(world) >= 0) &&
-      (night ? (!t.animal || t.night) : !t.nightOnly)).map(t => t.id);
+      (night ? (!t.animal || t.night) : (!t.nightOnly || (world === "cave" && t.cave)))).map(t => t.id);
     const pool = new Set(allIds);
     const used = new Set();
     const picked = [];
@@ -1799,6 +2508,13 @@ const GameCore = (() => {
         if (picked.length >= want) break;
         if (!used.has(id)) { used.add(id); picked.push(id); }
       }
+    } else if (world === "cave" && sp.animals !== false) {
+      // 洞窟はキノコ中心にしない: 潜んでいそうな生き物（コウモリ・クモ・ヘビ・
+      // トカゲ・フクロウ・モグラ・ネズミ・おばけ）を中心にし、キノコはひかり程度
+      const caveAnimals = shuffle(P.types.filter(t => t.animal && t.cave && pool.has(t.id)).map(t => t.id), rnd);
+      const want = Math.min(sp.types - 1, caveAnimals.length);
+      for (let i = 0; i < want; i++) { used.add(caveAnimals[i]); picked.push(caveAnimals[i]); }
+      if (pool.has("hikari") && picked.length < sp.types) { used.add("hikari"); picked.push("hikari"); }
     } else if (world !== "cave" && sp.animals !== false) {
       // ステージ1から動物を必ず1種類入れて賑やかにする（洞窟を除く）
       const animals = shuffle(P.types.filter(t => t.animal && pool.has(t.id)).map(t => t.id), rnd);
@@ -1835,7 +2551,11 @@ const GameCore = (() => {
   }
 
   function generateStage(P, stageIdx, seed) {
-    const sp = P.stageParams[stageIdx];
+    const baseSp = P.stageParams[stageIdx];
+    const diff = difficultyOf(P, stageIdx);
+    const capRate = r => Math.min(diff.maxRate, (r || 0) * diff.rateMul);
+    const sp = { ...baseSp, hideRate: capRate(baseSp.hideRate),
+      stackRate: capRate(baseSp.stackRate), overlap: (baseSp.overlap || 0) * diff.rateMul };
     const rnd = mulberry32(seed);
     const W = P.fieldW, H = P.fieldH;
     const world = sp.world || "forest";
@@ -2021,7 +2741,8 @@ const GameCore = (() => {
     const APP = appearanceOf(P);
     const minWU = minWUnits(P);
     const hideCount = Math.round(totalMush * sp.hideRate);
-    const halfRate = sp.halfHideRate != null ? sp.halfHideRate : DISC.halfHideRate;
+    const halfRate = Math.min(diff.maxRate,
+      (sp.halfHideRate != null ? sp.halfHideRate : DISC.halfHideRate) * diff.rateMul);
     const halfCount = Math.round(totalMush * halfRate);
     const mushSpecs = specs;
     const order = mushSpecs.map((type, i) => ({ type, i }));
@@ -2341,8 +3062,11 @@ const GameCore = (() => {
       }
     }
 
-    return { stageIdx, world, objects, mushrooms, quests, slots: sp.slots, flow, carried, turtles, roamers, perchCount,
-             lantern: lanternOf(P, sp), night: !!sp.night, special: !!sp.special };
+    const gen = { stageIdx, world, objects, mushrooms, quests, slots: sp.slots, flow, carried, turtles, roamers, perchCount,
+             lantern: lanternOf(P, sp), night: !!sp.night, special: !!sp.special,
+             difficulty: diff };
+    gen.treasure = treasureOf(P, stageIdx, seed, gen);
+    return gen;
   }
 
   /* トレイ制約シミュレーション:
@@ -2576,8 +3300,53 @@ const GameCore = (() => {
       if (gen.lantern) errors.push("darkness in non-night world=" + gen.world);
       gen.quests.forEach(q => {
         const t = typeDefById[q.type];
-        if (t && t.nightOnly) errors.push("night-only type in day stage type=" + q.type);
+        if (t && t.nightOnly && !(gen.world === "cave" && t.cave))
+          errors.push("night-only type in day stage type=" + q.type);
       });
+    }
+    /* 洞窟の構成: 潜む生き物中心で、キノコはひかり程度であること */
+    if (gen.world === "cave") {
+      const animalKinds = gen.quests.filter(q => typeDefById[q.type] && typeDefById[q.type].animal);
+      const mushKinds = gen.quests.filter(q => typeDefById[q.type] && !typeDefById[q.type].animal);
+      if (animalKinds.length < Math.min(sp.types - 1, 2))
+        errors.push("cave animal kinds too few " + animalKinds.length);
+      mushKinds.forEach(q => {
+        if (q.type !== "hikari") errors.push("non-hikari mushroom in cave type=" + q.type);
+      });
+      const animalCount = animalKinds.reduce((a, q) => a + q.count, 0);
+      const mushCount = mushKinds.reduce((a, q) => a + q.count, 0);
+      if (animalCount <= mushCount)
+        errors.push("cave animals not majority " + animalCount + "<=" + mushCount);
+      animalKinds.forEach(q => {
+        if (!typeDefById[q.type].cave) errors.push("non-cave animal in cave type=" + q.type);
+      });
+    }
+    /* たからもの: 条件がそのステージで達成可能で、ヒントが3段階あること */
+    {
+      const tr = gen.treasure;
+      const items = (P.collection && P.collection.items) || [];
+      if (!tr) errors.push("no treasure");
+      else {
+        if (!items.some(it => it.id === tr.itemId)) errors.push("treasure item not in collection " + tr.itemId);
+        if (!tr.hints || tr.hints.length !== 3 || tr.hints.some(h => !h))
+          errors.push("treasure hints not 3 stages");
+        const c = tr.condition || {};
+        if (c.kind === "firstType" && !gen.quests.some(q => q.type === c.targetType))
+          errors.push("treasure firstType target absent");
+        if (c.kind === "tapObject" && !gen.objects.some(o => o.id === c.targetObject))
+          errors.push("treasure tapObject target absent");
+        if (c.kind === "nightEyes" && !gen.night) errors.push("treasure nightEyes in day stage");
+        if (c.kind === "carry" && !gen.carried) errors.push("treasure carry without carried");
+        if (c.kind === "flow" && !(gen.flow || []).length) errors.push("treasure flow without flow");
+        if (c.kind === "pond" && !(gen.turtles || []).length) errors.push("treasure pond without turtles");
+        if (c.kind === "roamer" && !(gen.roamers || []).length) errors.push("treasure roamer without roamers");
+        if (c.kind === "halfHide" && !mush.some(m => m.halfHiddenBy)) errors.push("treasure halfHide absent");
+        if (c.kind === "stackDig" && !mush.some(m => m.coveredBy != null)) errors.push("treasure stackDig absent");
+        if (c.kind === "adQuest" && !(gen.quests.length > gen.slots)) errors.push("treasure adQuest without queue");
+      }
+      const d = difficultyOf(P, gen.stageIdx);
+      if (!gen.difficulty || gen.difficulty.level !== d.level || gen.difficulty.label !== d.label)
+        errors.push("difficulty mismatch");
     }
     const objById = Object.fromEntries(gen.objects.map(o => [o.uid || o.id, o]));
     /* オブジェクトの分類・配置ルール（v5）:
@@ -2718,7 +3487,7 @@ const GameCore = (() => {
     return null;
   }
 
-  return { mulberry32, shuffle, generateStage, validateStage, generateValidStage, simulateTray, overlapRatio, rectOf, objRectOf, tappableFrac, objOnWater, appearanceOf, minWUnits, pickTierIdx, stackHides, discoveryOf, riverOf, pondOf, nightOf, lanternOf, lanternCovers, riverCenterX };
+  return { mulberry32, shuffle, generateStage, validateStage, generateValidStage, simulateTray, overlapRatio, rectOf, objRectOf, tappableFrac, objOnWater, appearanceOf, minWUnits, pickTierIdx, stackHides, discoveryOf, riverOf, pondOf, nightOf, lanternOf, lanternCovers, riverCenterX, difficultyOf, treasureOf };
 })();
 
 /* ============================================================
@@ -2871,7 +3640,7 @@ if (typeof document !== "undefined") {
   bubble.addEventListener("pointerdown", closeBubbleByTap);
   bubble.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); });
   function modalOpen() {
-    return ["ad-modal", "tutorial-overlay", "clear-overlay", "over-overlay", "opening-overlay"].some(id => {
+    return ["ad-modal", "tutorial-overlay", "clear-overlay", "over-overlay", "opening-overlay", "collection-overlay"].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -2925,6 +3694,10 @@ if (typeof document !== "undefined") {
       nextCarry: 0,
       pondTurtles: [],
       lantern: gen.lantern ? { ...gen.lantern, x: gen.lantern.startX, y: gen.lantern.startY } : null,
+      treasure: gen.treasure ? {
+        ...gen.treasure, hintLevel: 0, appeared: false, collected: false, failed: false,
+        streak: 0, takes: 0, harvests: 0, startAt: performance.now(),
+      } : null,
     };
     {
       const D = P.discovery || {};
@@ -2937,7 +3710,8 @@ if (typeof document !== "undefined") {
     field.style.background = 'url("' + P.worlds[world].bg + '") center/cover no-repeat';
     stageLabel.textContent = ((P.worlds[world] && P.worlds[world].name) || "") +
       (sp.night ? " 🌙夜" : "") +
-      " ステージ " + (idx + 1) + " / " + STAGE_COUNT + (sp.special ? " ★特別" : "");
+      " ステージ " + (idx + 1) + " / " + STAGE_COUNT + (sp.special ? " ★特別" : "") +
+      "【" + ((gen.difficulty && gen.difficulty.label) || "") + "】";
     document.getElementById("prev-stage").disabled = idx <= 0;
     document.getElementById("next-stage").disabled =
       idx >= STAGE_COUNT - 1 || (!UNLOCK_ALL && idx + 1 >= unlocked);
@@ -2957,7 +3731,7 @@ if (typeof document !== "undefined") {
     else if (idx === 12) showBubble("いけでは カメや はっぱ、まるたに のって うかんでいるよ。しずむまえに タップ！", 6000);
     else if (idx === 13) showBubble("木の うしろ、かわの なか、とりの あし…いろんな ところに かくれているよ", 6000);
     else if (sp.night) showBubble("よるの ステージ！くらい ところでは どうぶつの 目だけが 光っているよ。画面を タップや ドラッグすると 月明かりが ついてくるよ", 7000);
-    else if (idx === 14) showBubble("どうくつに 入ったよ。ひかる キノコや 水晶が あるよ", 6000);
+    else if (idx === 14) showBubble("どうくつに 入ったよ。コウモリや クモ、モグラが 潜んでいるよ。ひかる キノコも あるよ", 6000);
     else if (sp.special) showBubble("★とくべつステージ！キノコが たくさん かくれているよ", 5500);
     else hideBubble();
   }
@@ -2981,6 +3755,31 @@ if (typeof document !== "undefined") {
       card.appendChild(img); card.appendChild(name); card.appendChild(cnt);
       questsEl.appendChild(card);
     });
+    /* お題の右に広告箱: タップで広告→次のお題が1つ解放される。
+       解放前のお題は盤面にあっても収穫対象にならず、トレイ行きになる（通常ルール） */
+    const maxActive = (P.ads && P.ads.questAdMaxActive) || 5;
+    if (S.questQueue.length && S.active.length < maxActive && !(P.ads && P.ads.questUnlock === false)) {
+      const ad = document.createElement("div");
+      ad.className = "quest-card quest-ad"; ad.id = "quest-ad";
+      ad.title = "動画で解放";
+      const ico = document.createElement("div"); ico.className = "ad-ico"; ico.textContent = "▶";
+      const txt = document.createElement("div"); txt.className = "ad-txt"; txt.textContent = "動画で解放";
+      ad.appendChild(ico); ad.appendChild(txt);
+      ad.addEventListener("click", unlockQuestByAd);
+      questsEl.appendChild(ad);
+    }
+  }
+  function unlockQuestByAd() {
+    if (!S || !S.questQueue.length || S.over || S.cleared) return;
+    showAdMock(() => {
+      if (!S.questQueue.length) return;
+      const q = S.questQueue.shift();
+      S.active.push(q);
+      renderQuests();
+      settleQuests(); // トレイに同種がいれば自動収穫される
+      treasureEvent("adQuest");
+      showBubble("お題「" + typeById[q.type].name + "」が 解放されたよ！", 2500);
+    }, null, "📺 広告（お題を解放）");
   }
 
   /* 保管トレイ: 基本枠の横に、広告で解放できる追加枠を黒地＋動画アイコンで常時表示。
@@ -3003,21 +3802,23 @@ if (typeof document !== "undefined") {
       slot.className = "tray-slot ad-locked";
       slot.textContent = "▶";
       slot.title = "動画で解放";
-      slot.addEventListener("click", unlockTrayByAd);
+      slot.addEventListener("click", unlockTrayByAd); // タップした枠だけが1つ解放される
       trayEl.appendChild(slot);
     }
   }
+  /* トレイの広告枠は、タップした場所の枠が1つだけ解放される */
   function unlockTrayByAd() {
     if (!S || S.trayCap >= P.tray.capacity + P.tray.adBonus) return;
     showAdMock(() => {
-      S.trayCap = P.tray.capacity + P.tray.adBonus;
+      S.trayCap += 1;
       if (S.over && S.tray.length < S.trayCap) {
         S.over = false;
         document.getElementById("over-overlay").classList.add("hidden");
       }
       renderTray();
-      showBubble("トレイが " + S.trayCap + "こに ふえたよ！", 2500);
-    }, null, "📺 広告（トレイ枠を解放）");
+      treasureEvent("trayAd");
+      showBubble("トレイ枠が 1つ 解放されて " + S.trayCap + "こに なったよ！", 2500);
+    }, null, "📺 広告（トレイ枠を1つ解放）");
   }
 
   function elPos(el, x, y, w) {
@@ -3027,7 +3828,7 @@ if (typeof document !== "undefined") {
   }
 
   function renderField() {
-    field.querySelectorAll(".mush,.obj,.sparkle,.flow-item,.fx,.carry-item,.pond-turtle,#darkness,#lantern-glow,#night-moon,.eye-glow").forEach(e => e.remove());
+    field.querySelectorAll(".mush,.obj,.sparkle,.flow-item,.fx,.carry-item,.pond-turtle,#darkness,#lantern-glow,#night-moon,.eye-glow,.treasure").forEach(e => e.remove());
     // キノコ
     S.mushrooms.forEach(m => {
       const el = document.createElement("div");
@@ -3151,6 +3952,10 @@ if (typeof document !== "undefined") {
     S.lantern.x = Math.min(Math.max((clientX - fr.left) / fr.width * P.fieldW, 0), P.fieldW);
     S.lantern.y = Math.min(Math.max((clientY - fr.top) / fr.height * P.fieldH, 0), P.fieldH);
     updateLantern();
+    if (S.treasure && S.treasure.condition.kind === "nightEyes" &&
+        S.mushrooms.some(m => !m.collected && typeById[m.type] && typeById[m.type].animal &&
+          isLit(m.x + m.w / 2, m.y + m.h / 2)))
+      treasureEvent("nightEyes");
   }
 
   /* そのキノコ／物が今月明かりの中にあるか（夜以外は常時true） */
@@ -3273,6 +4078,7 @@ if (typeof document !== "undefined") {
     renderTray();
     renderQuests();
     updateRemain();
+    if (autoCollected > 0) treasureEvent("trayAuto");
     flights.forEach((f, i) => {
       setTimeout(() => flyGhost(f.img, f.from, f.to), i * 110);
       seCollect(comboHit(), i * 0.11);
@@ -3283,6 +4089,7 @@ if (typeof document !== "undefined") {
   /* 収穫の共通処理: type が1個見つかった。srcRect/img があれば
      見つけたキャラがお題表示（見つけるべきキャラ表示）へ飛んでいく */
   function harvest(type, srcRect, img) {
+    treasureTake(type, false);
     S.remaining--;
     const qi = S.active.findIndex(q => q.type === type);
     if (qi >= 0 && srcRect && img) {
@@ -3301,6 +4108,7 @@ if (typeof document !== "undefined") {
         }
         settleQuests();
       } else if (card) {
+        treasureEvent("questComplete");
         card.classList.add("done");
         seQuest();
         updateRemain();
@@ -3324,6 +4132,7 @@ if (typeof document !== "undefined") {
   /* --- 保管トレイ --- */
   function storeToTray(type, img, srcEl) {
     if (!S || S.over) return;
+    treasureTake(type, true);
     comboReset(); // お題でないものを取ったらコンボは途切れる
     const r1 = srcEl ? srcEl.getBoundingClientRect() : null;
     S.tray.push({ type, img });
@@ -3363,6 +4172,163 @@ if (typeof document !== "undefined") {
     ], { duration: 520, easing: "cubic-bezier(.3,.7,.4,1)" });
     anim.onfinish = () => g.remove();
     setTimeout(() => g.remove(), 700);
+  }
+
+  /* --- たからもの（コレクション） ---
+     ステージごとの条件（ドルアーガの塔の宝方式）を満たすとコレクションキャラが
+     盤面に出現し、タップで回収してコレクションに追加される。入手状況は保存する。 */
+  const COLLECTION_KEY = "kinoko_collection_v1";
+  function loadCollection() {
+    try { return JSON.parse(localStorage.getItem(COLLECTION_KEY) || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function saveCollection(col) {
+    try { localStorage.setItem(COLLECTION_KEY, JSON.stringify(col)); } catch (e) {}
+  }
+  function collectionItems() { return (P.collection && P.collection.items) || []; }
+  function treasureItem() {
+    if (!S || !S.treasure) return null;
+    return collectionItems().find(it => it.id === S.treasure.itemId) || null;
+  }
+  function treasureFail() {
+    const T = S && S.treasure;
+    if (!T || T.appeared || T.failed || T.collected) return;
+    T.failed = true;
+    if (T.hintLevel > 0) showBubble("たからものの ヒミツは また今度…ステージを やりなおすと またねらえるよ", 3500);
+  }
+  function treasureSucceed() {
+    const T = S && S.treasure;
+    if (!T || T.appeared || T.failed || T.collected) return;
+    T.appeared = true;
+    spawnTreasure();
+  }
+  function treasureEvent(kind) {
+    const T = S && S.treasure;
+    if (!T || T.appeared || T.failed || T.collected) return;
+    if (T.condition && T.condition.kind === kind) treasureSucceed();
+  }
+  /* キャラを1個取った（toTray=true はトレイ行き） */
+  function treasureTake(type, toTray) {
+    const T = S && S.treasure;
+    if (!T || T.appeared || T.failed || T.collected) return;
+    const c = T.condition || {};
+    T.takes++;
+    if (c.kind === "firstType") {
+      if (T.takes === 1) {
+        if (type === c.targetType) treasureSucceed(); else treasureFail();
+      }
+      return;
+    }
+    if (toTray) { T.streak = 0; return; }
+    T.harvests++;
+    T.streak++;
+    if (c.kind === "noTrayStreak" && T.streak >= (c.n || 5)) treasureSucceed();
+    if (c.kind === "timeCount") {
+      const elapsed = (performance.now() - T.startAt) / 1000;
+      if (elapsed <= (c.seconds || 90) && T.harvests >= (c.n || 8)) treasureSucceed();
+      else if (elapsed > (c.seconds || 90)) treasureFail();
+    }
+  }
+  function spawnTreasure() {
+    const item = treasureItem();
+    if (!item) return;
+    field.querySelectorAll(".treasure").forEach(e => e.remove());
+    const w = (P.collection && P.collection.treasureW) || 16;
+    const h = w / (item.aspect || 1);
+    /* 物やキャラに埋もれない場所を探す（前面に描くので見えはするが、探しやすく） */
+    let best = { x: 42, y: 60 }, bestScore = -1;
+    for (let gy = 6; gy <= P.fieldH - h - 4; gy += 9) {
+      for (let gx = 3; gx <= P.fieldW - w - 3; gx += 9) {
+        let score = 0;
+        S.objects.forEach(o => {
+          const ov = GameCore.overlapRatio({ x: gx, y: gy, w, h }, GameCore.objRectOf(P, o));
+          score -= ov * 3;
+        });
+        S.mushrooms.forEach(m => {
+          if (m.collected) return;
+          score -= GameCore.overlapRatio({ x: gx, y: gy, w, h },
+            { x: m.x, y: m.y, w: m.w, h: m.h });
+        });
+        score += Math.random() * 0.15;
+        if (score > bestScore) { bestScore = score; best = { x: gx, y: gy }; }
+      }
+    }
+    const el = document.createElement("div");
+    el.className = "treasure"; el.id = "treasure-el";
+    elPos(el, best.x, best.y, w);
+    el.innerHTML = '<img src="' + item.img + '" alt="">';
+    let sx = 0, sy = 0, st = 0;
+    el.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; st = Date.now(); e.preventDefault(); });
+    el.addEventListener("pointerup", e => {
+      const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+      if (moved < 16 && Date.now() - st < 600) { e._kinokoHandled = true; collectTreasure(el); }
+    });
+    el.addEventListener("contextmenu", e => e.preventDefault());
+    field.appendChild(el);
+    sparkleAt(best.x + w / 2, best.y + h / 2);
+    seQuest();
+    showBubble("✨ たからものが あらわれた！タップして 回収してね", 4500);
+  }
+  function collectTreasure(el) {
+    const T = S && S.treasure;
+    const item = treasureItem();
+    if (!T || !item || T.collected || inputGuarded()) return;
+    T.collected = true;
+    const col = loadCollection();
+    col[item.id] = (col[item.id] || 0) + 1;
+    saveCollection(col);
+    const r1 = el.getBoundingClientRect();
+    const btn = document.getElementById("collection-btn");
+    if (btn && btn.getBoundingClientRect) flyGhost(item.img, r1, btn.getBoundingClientRect());
+    sparkleAt(50, 70);
+    seClear();
+    el.remove();
+    const owned = collectionItems().filter(it => col[it.id] > 0).length;
+    showBubble("🎁「" + item.name + "」を コレクションに 追加したよ！（" +
+      owned + " / " + collectionItems().length + "）", 4500);
+  }
+  /* コレクション画面: 入手済みは色付き＋名前、未入手はシルエット */
+  function openCollection() {
+    const ov = document.getElementById("collection-overlay");
+    const grid = document.getElementById("collection-grid");
+    if (!ov || !grid) return;
+    hideBubble();
+    const col = loadCollection();
+    const items = collectionItems();
+    const owned = items.filter(it => col[it.id] > 0).length;
+    const cnt = document.getElementById("collection-count");
+    if (cnt) cnt.textContent = owned + " / " + items.length + " あつめたよ";
+    grid.innerHTML = "";
+    items.forEach(it => {
+      const cell = document.createElement("div");
+      const has = col[it.id] > 0;
+      cell.className = "col-cell" + (has ? "" : " locked");
+      const img = document.createElement("img");
+      img.src = it.img; img.alt = has ? it.name : "";
+      const name = document.createElement("div");
+      name.className = "col-name"; name.textContent = has ? it.name : "？？？";
+      cell.appendChild(img); cell.appendChild(name);
+      if (has && col[it.id] > 1) {
+        const c = document.createElement("div");
+        c.className = "col-count"; c.textContent = "×" + col[it.id];
+        cell.appendChild(c);
+      }
+      grid.appendChild(cell);
+    });
+    ov.classList.remove("hidden");
+  }
+  function closeCollection() {
+    const ov = document.getElementById("collection-overlay");
+    if (ov) ov.classList.add("hidden");
+    inputGuardUntil = Date.now() + 400;
+  }
+  {
+    const b1 = document.getElementById("collection-btn");
+    if (b1) b1.addEventListener("click", openCollection);
+    const b2 = document.getElementById("opening-collection");
+    if (b2) b2.addEventListener("click", openCollection);
+    const b3 = document.getElementById("collection-close");
+    if (b3) b3.addEventListener("click", closeCollection);
   }
 
   /* --- 森ステージ: キノコのタップ --- */
@@ -3463,6 +4429,8 @@ if (typeof document !== "undefined") {
       return;
     }
     const qi = S.active.findIndex(q => q.type === m.type);
+    if (m.halfHiddenBy) treasureEvent("halfHide");
+    if (m.coveredBy != null) treasureEvent("stackDig");
     if (m.eyeEl) { m.eyeEl.remove(); m.eyeEl = null; }
     if (qi >= 0) {
       // 収穫: コンボ音＋お題表示へ飛ぶ
@@ -3563,6 +4531,8 @@ if (typeof document !== "undefined") {
         if (moved < 12 && Date.now() - st < 500 && wasLit && !inputGuarded()) {
           // 画像の透明部分（幹の横など）で見えているキノコをタップした場合はそちらを優先
           if (tryTapThroughObject(o, e.clientX, e.clientY)) return;
+          if (S.treasure && S.treasure.condition.kind === "tapObject" &&
+              S.treasure.condition.targetObject === o.id) treasureEvent("tapObject");
           if (o.shrinkable) {
             // 木: 枝に止まっている子・葉陰に隠れている子を全部見つける（収穫／トレイ）までは消えない。
             // 残っている間は揺れて知らせる。全部いなくなったらタップで木が消える
@@ -3627,6 +4597,8 @@ if (typeof document !== "undefined") {
       if (!moved) {
         // 画像の透明部分で見えているキノコをタップした場合はそちらを優先
         if (tryTapThroughObject(o, e.clientX, e.clientY)) return;
+        if (S.treasure && S.treasure.condition.kind === "tapObject" &&
+            S.treasure.condition.targetObject === o.id) treasureEvent("tapObject");
         // タップ = 少しずらす（ナッジ）
         const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
         const ang = Math.atan2(cy - P.fieldH / 2, cx - P.fieldW / 2) + (Math.random() - 0.5);
@@ -3777,6 +4749,7 @@ if (typeof document !== "undefined") {
 
   function tapFlowItem(it) {
     if (it.gone || it.sunk || !S || S.over || S.cleared || inputGuarded()) return;
+    treasureEvent("flow");
     const qi = S.active.findIndex(q => q.type === it.type);
     it.gone = true;
     S.flowItems = S.flowItems.filter(x => x !== it);
@@ -3871,6 +4844,7 @@ if (typeof document !== "undefined") {
 
   function tapCarryItem(it) {
     if (it.gone || !S || S.over || S.cleared || inputGuarded()) return;
+    treasureEvent("carry");
     it.gone = true;
     S.carryItem = null;
     S.carryDone = true;
@@ -3972,6 +4946,7 @@ if (typeof document !== "undefined") {
 
   function tapPondTurtle(it) {
     if (!it.has || it.sunk || !S || S.over || S.cleared || inputGuarded()) return;
+    treasureEvent("pond");
     it.has = false;
     const mushImg = it.el.querySelector(".tmush");
     const r1 = mushImg ? mushImg.getBoundingClientRect() : it.el.getBoundingClientRect();
@@ -4050,6 +5025,7 @@ if (typeof document !== "undefined") {
   function tapRoamer(c) {
     if (!c || c.gone || !S || S.over || S.cleared || inputGuarded()) return;
     if (c.kind === "bird" && !c.active) return;
+    treasureEvent("roamer");
     c.gone = true;
     const qi = S.active.findIndex(q => q.type === c.type);
     if (qi >= 0) {
@@ -4147,9 +5123,22 @@ if (typeof document !== "undefined") {
     if (cb) cb();
   });
 
-  /* --- ヒント --- */
+  /* --- ヒント ---
+     押すたびに、まず たからものの出し方のヒントが3段階で具体化していく。
+     3段階出し切った後（または宝が出た／逃した後）は、従来の広告ヒント
+     （お題の場所を光らせる）になる。 */
   document.getElementById("hint-btn").addEventListener("click", () => {
     if (!S || S.remaining <= 0 || S.over) return;
+    const T = S.treasure;
+    if (T && !T.appeared && !T.failed && !T.collected && T.hintLevel < 3) {
+      const lv = T.hintLevel++;
+      showBubble("💡 ヒント" + (lv + 1) + "/3: " + T.hints[lv], 0);
+      return;
+    }
+    if (T && T.appeared && !T.collected) {
+      showBubble("✨ たからものが 出ているよ。光っている子を タップして 回収してね", 0);
+      return;
+    }
     showAdMock(applyHint);
   });
   function glowEl(el) {
@@ -4221,16 +5210,17 @@ if (typeof document !== "undefined") {
     seOver();
     document.getElementById("over-text").textContent =
       "ほかんトレイ（" + S.trayCap + "こ）が いっぱいに なってしまった！" +
-      "広告を見ると 枠が " + P.tray.adBonus + "こ ふえて つづけられます。";
+      "広告を見ると 枠が 1こ ふえて つづけられます。";
     overOverlay.classList.remove("hidden");
   }
   document.getElementById("over-continue").addEventListener("click", () => {
     overOverlay.classList.add("hidden");
     if (S.trayCap < P.tray.capacity + P.tray.adBonus) { unlockTrayByAd(); return; }
     showAdMock(() => {
-      S.trayCap += P.tray.adBonus;
+      S.trayCap += 1;
       S.over = false;
       renderTray();
+      treasureEvent("trayAd");
       showBubble("トレイが " + S.trayCap + "こに ふえたよ！", 2500);
     });
   });
@@ -4295,11 +5285,13 @@ if (typeof document !== "undefined") {
     { img: "assets/fx_butterfly.png", title: "タップで つかまえる",
       text: "見つけたら タップ！とんでいる ちょうちょや ことりも つかまえられるよ。お題と ちがう子は 下の トレイに しまわれるよ。" },
     { img: "assets/m_aka_bigdots.png", title: "トレイは 6枠",
-      text: "トレイが いっぱいに なると ゲームオーバー。黒い枠は 広告を 見ると 解放されて 枠が ふえるよ。お題が 進むと、トレイの子は 自動で 出ていくよ。" },
+      text: "トレイが いっぱいに なると ゲームオーバー。黒い枠は タップした枠だけ 広告で 解放されるよ。お題の 右の 黒い箱は 広告で お題が 1つ 解放されるよ。" },
     { img: "assets/obj_tree.png", title: "かくれた子も いるよ",
       text: "物の うしろや キノコの 下にも かくれているよ。軽い物は ドラッグできるよ。木の 枝にも どうぶつが とまっているよ。" },
     { img: "assets/fx_bird.png", title: "ヒントと 広告",
-      text: "困ったら ヒントボタン（短い広告の あとに 教えてくれるよ）。3ステージ クリアごとに 短い広告が 入るよ。" },
+      text: "困ったら ヒントボタン。たからものの ヒントが 3段階で 出て、その後は 広告の あとに お題の 場所を 教えてくれるよ。" },
+    { img: "assets/col_key.png", title: "たからものと コレクション",
+      text: "ステージごとに ヒミツの 条件が あるよ。条件を 満たすと たからものが あらわれるので、タップして 回収してね。集めた子は 🎁コレクションで 見られるよ（全50種類）。" },
   ];
   let tutorialStep = 0;
   function renderTutorial() {
