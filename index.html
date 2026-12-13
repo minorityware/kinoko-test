@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>キノコ探し プロトタイプ</title>
+<title>ヒミツのちょうさだん プロトタイプ</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; position:fixed; inset:0; overflow:hidden; overscroll-behavior:none; }
@@ -147,21 +147,33 @@
   .pond-turtle.sunk { pointer-events:none; }
   .pond-turtle.sunk .tin { transform:translateY(34%) scale(.94); opacity:.45; filter:saturate(.6) brightness(.92); }
   .pond-turtle .ripple { top:78%; width:110%; }
-  /* 洞窟ワールド: ランタンの明かりの外を覆う暗闇（タップは透過し、明かり移動で受ける）。
+  /* 夜ステージ: 月明かりの外を覆う暗闇（タップは透過し、明かり移動で受ける）。
      暗闇は radial-gradient 背景で描く（円内 alpha0・外側 darkness）。
      CSSマスク方式は環境により効かず円内が見えなくなったため使わない。
-     明かり内には暖色ティント（最大 alpha 0.20）を重ねる */
+     明かり内には月明かりの青白いティントを重ねる。
+     暗いところでは動物の目だけが光る（.eye-glow が暗闇より前面で点滅する） */
   #darkness { position:absolute; inset:0; z-index:800; pointer-events:none; }
   #lantern-glow { position:absolute; inset:0; z-index:805; pointer-events:none; }
-  #lantern {
-    position:absolute; z-index:810; pointer-events:none;
-    transform:translate(-50%,-50%);
-    filter:drop-shadow(0 0 12px rgba(255,190,80,.9));
-    animation:lantern-sway 3.2s ease-in-out infinite alternate;
-    transform-origin:50% 0;
+  #night-moon {
+    position:absolute; top:1.2%; right:3%; z-index:806; pointer-events:none;
+    font-size:30px; line-height:1; filter:drop-shadow(0 0 10px rgba(255,240,180,.95));
   }
-  @keyframes lantern-sway { from { rotate:-2.5deg; } to { rotate:2.5deg; } }
-  #lantern img { width:100%; display:block; pointer-events:none; -webkit-user-drag:none; }
+  .eye-glow {
+    position:absolute; z-index:820; pointer-events:none; height:0;
+    animation:eye-blink 3.4s ease-in-out infinite;
+  }
+  .eye-glow::before, .eye-glow::after {
+    content:""; position:absolute; top:0; width:7px; height:7px; border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:#ffe98a;
+    box-shadow:0 0 8px 3px rgba(255,220,110,.95), 0 0 18px 7px rgba(255,200,80,.45);
+  }
+  .eye-glow::before { left:0; }
+  .eye-glow::after { left:100%; }
+  @keyframes eye-blink {
+    0%, 88%, 100% { opacity:1; }
+    92%, 96% { opacity:.15; }
+  }
   .ghost { position:fixed; z-index:2000; pointer-events:none; transition:all .45s ease; }
   #bubble {
     position:absolute; left:50%; bottom:5%; transform:translateX(-50%);
@@ -268,7 +280,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213f",
+  "buildId": "TEST 2026-1213g",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -308,6 +320,15 @@
     "bobSeconds": 2.4,
     "rippleSeconds": 2.8,
     "sinkWarnMs": 800
+  },
+  "night": {
+    "darkness": 0.78,
+    "lightRadius": 40,
+    "lightFeather": 18,
+    "startX": 50,
+    "startY": 78,
+    "bats": 3,
+    "guaranteedAnimalTypes": 2
   },
   "combo": {
     "scaleSemitones": [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24],
@@ -362,10 +383,6 @@
     "turtleCarrier": {
       "img": "assets/fx_turtle_carrier.png",
       "aspect": 1.719
-    },
-    "lantern": {
-      "img": "assets/fx_lantern.png",
-      "aspect": 0.655
     }
   },
   "worlds": {
@@ -661,6 +678,9 @@
     },
     {
       "id": "animal_nezumi",
+      "night": true,
+      "eyeY": 0.30,
+      "eyeSpread": 0.16,
       "name": "ネズミ",
       "img": "assets/animal_nezumi.png",
       "aspect": 0.847,
@@ -670,6 +690,9 @@
     },
     {
       "id": "animal_araiguma",
+      "night": true,
+      "eyeY": 0.34,
+      "eyeSpread": 0.17,
       "name": "アライグマ",
       "img": "assets/animal_araiguma.png",
       "aspect": 0.866,
@@ -697,6 +720,9 @@
     },
     {
       "id": "animal_fukurou",
+      "night": true,
+      "eyeY": 0.30,
+      "eyeSpread": 0.18,
       "name": "フクロウ",
       "img": "assets/animal_fukurou.png",
       "aspect": 0.747,
@@ -704,6 +730,84 @@
       "sizeMul": 1.05,
       "worlds": ["forest", "river", "pond"],
       "perchOnly": true
+    },
+    {
+      "id": "animal_koumori",
+      "name": "コウモリ",
+      "img": "assets/animal_koumori.png",
+      "aspect": 1.949,
+      "animal": true,
+      "night": true,
+      "nightOnly": true,
+      "eyeY": 0.38,
+      "eyeSpread": 0.10,
+      "sizeMul": 1.3,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_tanuki",
+      "name": "タヌキ",
+      "img": "assets/animal_tanuki.png",
+      "aspect": 0.911,
+      "animal": true,
+      "night": true,
+      "nightOnly": true,
+      "eyeY": 0.30,
+      "eyeSpread": 0.17,
+      "sizeMul": 1.2,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_kitsune",
+      "name": "キツネ",
+      "img": "assets/animal_kitsune.png",
+      "aspect": 0.911,
+      "animal": true,
+      "night": true,
+      "nightOnly": true,
+      "eyeY": 0.34,
+      "eyeSpread": 0.17,
+      "sizeMul": 1.15,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_hebi",
+      "name": "ヘビ",
+      "img": "assets/animal_hebi.png",
+      "aspect": 0.947,
+      "animal": true,
+      "night": true,
+      "nightOnly": true,
+      "eyeY": 0.24,
+      "eyeSpread": 0.16,
+      "sizeMul": 1.05,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_tokage",
+      "name": "トカゲ",
+      "img": "assets/animal_tokage.png",
+      "aspect": 0.939,
+      "animal": true,
+      "night": true,
+      "nightOnly": true,
+      "eyeY": 0.28,
+      "eyeSpread": 0.18,
+      "sizeMul": 0.95,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_obake",
+      "name": "おばけ",
+      "img": "assets/animal_obake.png",
+      "aspect": 1.05,
+      "animal": true,
+      "night": true,
+      "nightOnly": true,
+      "eyeY": 0.42,
+      "eyeSpread": 0.17,
+      "sizeMul": 1.1,
+      "worlds": ["forest", "river", "pond"]
     },
     {
       "id": "animal_bird_fly",
@@ -965,6 +1069,7 @@
       "objects": 7
     },
     {
+      "night": true,
       "total": 28,
       "types": 5,
       "slots": 2,
@@ -1030,6 +1135,7 @@
       "objects": 9
     },
     {
+      "night": true,
       "total": 48,
       "types": 8,
       "slots": 3,
@@ -1101,6 +1207,7 @@
       "turtles": 2
     },
     {
+      "night": true,
       "world": "river",
       "total": 28,
       "types": 6,
@@ -1137,7 +1244,6 @@
       "overlap": 0,
       "objects": 5,
       "halfHideRate": 0,
-      "lanternRadius": 37,
       "birdCarry": false
     },
     {
@@ -1153,7 +1259,6 @@
       "stackDepth": 2,
       "overlap": 0.04,
       "objects": 6,
-      "lanternRadius": 35,
       "birdCarry": false
     },
     {
@@ -1169,7 +1274,6 @@
       "stackDepth": 2,
       "overlap": 0.06,
       "objects": 6,
-      "lanternRadius": 34,
       "birdCarry": false
     },
     {
@@ -1185,7 +1289,6 @@
       "stackDepth": 2,
       "overlap": 0.08,
       "objects": 7,
-      "lanternRadius": 33,
       "birdCarry": false
     },
     {
@@ -1201,7 +1304,6 @@
       "stackDepth": 2,
       "overlap": 0.1,
       "objects": 7,
-      "lanternRadius": 32,
       "birdCarry": false
     },
     {
@@ -1217,7 +1319,6 @@
       "stackDepth": 3,
       "overlap": 0.12,
       "objects": 8,
-      "lanternRadius": 31,
       "birdCarry": false
     },
     {
@@ -1233,7 +1334,6 @@
       "stackDepth": 3,
       "overlap": 0.14,
       "objects": 8,
-      "lanternRadius": 30,
       "birdCarry": false
     },
     {
@@ -1249,7 +1349,6 @@
       "stackDepth": 3,
       "overlap": 0.16,
       "objects": 9,
-      "lanternRadius": 29,
       "birdCarry": false
     },
     {
@@ -1265,7 +1364,6 @@
       "stackDepth": 3,
       "overlap": 0.18,
       "objects": 9,
-      "lanternRadius": 28,
       "birdCarry": false
     },
     {
@@ -1281,19 +1379,10 @@
       "stackDepth": 3,
       "overlap": 0.2,
       "objects": 10,
-      "lanternRadius": 27,
       "birdCarry": false,
       "special": true
     }
-  ],
-  "cave": {
-    "lanternRadius": 32,
-    "lanternFeather": 14,
-    "darkness": 0.94,
-    "lanternW": 13,
-    "startX": 50,
-    "startY": 78
-  }
+  ]
 }
 </script>
 </head>
@@ -1521,31 +1610,35 @@ const GameCore = (() => {
       landZones: Array.isArray(p.landZones) && p.landZones.length ? p.landZones : [[0, 25], [106, 150]],
     };
   }
-  /* --- 洞窟（ランタン）のパラメータ ---
-     明かりの半径はフィールド単位（fieldW=100 に対する値。縦横とも1単位の実寸は同じ）。
-     ステージ側 lanternRadius があればそちらを優先し、後半ほど狭くして難しくする */
-  function caveOf(P) {
-    const c = (P && P.cave) || {};
+  /* --- 夜ステージ（月明かり）のパラメータ ---
+     洞窟ステージに暗闇はない（2026-12-13 水谷さんの指示でランタン演出を廃止）。
+     代わりに何面かに一回（stageParams の night:true）夜ステージが入り、
+     暗い画面で動物の目だけが光る。月明かりはタップ／ドラッグで動かせ、
+     明かりの中のキャラは通常通りタップできる。暗すぎて探せない濃さにはしない。
+     半径はフィールド単位（fieldW=100 に対する値。縦横とも1単位の実寸は同じ） */
+  function nightOf(P) {
+    const n = (P && P.night) || {};
     return {
-      lanternRadius: c.lanternRadius != null ? c.lanternRadius : 32,
-      lanternFeather: c.lanternFeather != null ? c.lanternFeather : 14,
-      darkness: c.darkness != null ? c.darkness : 0.94,
-      lanternW: c.lanternW != null ? c.lanternW : 13,
-      startX: c.startX != null ? c.startX : 50,
-      startY: c.startY != null ? c.startY : 78,
+      radius: n.lightRadius != null ? n.lightRadius : 40,
+      feather: n.lightFeather != null ? n.lightFeather : 18,
+      darkness: n.darkness != null ? n.darkness : 0.78,
+      startX: n.startX != null ? n.startX : 50,
+      startY: n.startY != null ? n.startY : 78,
+      bats: n.bats != null ? n.bats : 3,
+      guaranteedAnimalTypes: n.guaranteedAnimalTypes != null ? n.guaranteedAnimalTypes : 2,
     };
   }
-  /* そのステージのランタン設定（洞窟以外は null） */
+  /* そのステージの月明かり設定（夜ステージ以外は null。洞窟も null＝暗闇なし） */
   function lanternOf(P, sp) {
-    if (!sp || sp.world !== "cave") return null;
-    const C = caveOf(P);
+    if (!sp || !sp.night) return null;
+    const N = nightOf(P);
     return {
-      radius: sp.lanternRadius != null ? sp.lanternRadius : C.lanternRadius,
-      feather: sp.lanternFeather != null ? sp.lanternFeather : C.lanternFeather,
-      darkness: C.darkness, lanternW: C.lanternW, startX: C.startX, startY: C.startY,
+      radius: sp.lightRadius != null ? sp.lightRadius : N.radius,
+      feather: N.feather, darkness: N.darkness,
+      startX: N.startX, startY: N.startY, night: true,
     };
   }
-  /* 点 (x,y) がランタンの明かりの中にあるか（中心 lx,ly・半径 radius） */
+  /* 点 (x,y) が月明かりの中にあるか（中心 lx,ly・半径 radius） */
   function lanternCovers(lantern, lx, ly, x, y) {
     if (!lantern) return true;
     return Math.hypot(x - lx, y - ly) <= lantern.radius;
@@ -1653,13 +1746,28 @@ const GameCore = (() => {
 
   function pickTypes(P, sp, rnd) {
     const world = sp.world || "forest";
-    // worlds 指定のある種類はそのワールドでのみ登場する（例: ひかりは洞窟専用）
-    const allIds = P.types.filter(t => !t.roamOnly && !t.perchOnly && (!t.worlds || t.worlds.indexOf(world) >= 0)).map(t => t.id);
+    const night = !!sp.night;
+    // worlds 指定のある種類はそのワールドでのみ登場する（例: ひかりは洞窟専用）。
+    // 夜専用キャラ（コウモリ・タヌキ・キツネ・ヘビ・トカゲ・おばけ）は夜ステージだけ、
+    // 夜ステージの動物は夜行性（night:true）だけに絞る
+    const allIds = P.types.filter(t => !t.roamOnly && !t.perchOnly &&
+      (!t.worlds || t.worlds.indexOf(world) >= 0) &&
+      (night ? (!t.animal || t.night) : !t.nightOnly)).map(t => t.id);
     const pool = new Set(allIds);
     const used = new Set();
     const picked = [];
-    // ステージ1から動物を必ず1種類入れて賑やかにする（洞窟を除く）
-    if (world !== "cave" && sp.animals !== false) {
+    if (night && sp.animals !== false) {
+      // 夜は夜行性動物を複数種類保証し、うち1種類はヘビ・トカゲ・おばけのどれかにする
+      const nightAnimals = shuffle(P.types.filter(t => t.animal && t.night && pool.has(t.id)).map(t => t.id), rnd);
+      const spooky = shuffle(["animal_hebi", "animal_tokage", "animal_obake"].filter(id => pool.has(id)), rnd);
+      const want = Math.min(nightOf(P).guaranteedAnimalTypes, sp.types);
+      if (spooky.length && picked.length < want) { used.add(spooky[0]); picked.push(spooky[0]); }
+      for (const id of nightAnimals) {
+        if (picked.length >= want) break;
+        if (!used.has(id)) { used.add(id); picked.push(id); }
+      }
+    } else if (world !== "cave" && sp.animals !== false) {
+      // ステージ1から動物を必ず1種類入れて賑やかにする（洞窟を除く）
       const animals = shuffle(P.types.filter(t => t.animal && pool.has(t.id)).map(t => t.id), rnd);
       if (animals.length && picked.length < sp.types) { used.add(animals[0]); picked.push(animals[0]); }
     }
@@ -1720,11 +1828,14 @@ const GameCore = (() => {
     const roamers = [];
     const CR = P.creatures || {};
     if (world !== "cave" && CR.roamAsTargets !== false) {
-      const defs = [
-        { kind: "bfly", type: "animal_butterfly", n: CR.butterflies || 0 },
-        { kind: "bug", type: "animal_bug", n: CR.bugs != null ? CR.bugs : (CR.bug ? 1 : 0) },
-        { kind: "bird", type: "animal_bird_fly", n: CR.birds != null ? CR.birds : 1 },
-      ];
+      // 夜は蝶・てんとうむし・ことりの代わりにコウモリが飛び回る（お題対象）
+      const defs = sp.night
+        ? [{ kind: "bat", type: "animal_koumori", n: nightOf(P).bats }]
+        : [
+          { kind: "bfly", type: "animal_butterfly", n: CR.butterflies || 0 },
+          { kind: "bug", type: "animal_bug", n: CR.bugs != null ? CR.bugs : (CR.bug ? 1 : 0) },
+          { kind: "bird", type: "animal_bird_fly", n: CR.birds != null ? CR.birds : 1 },
+        ];
       defs.forEach(d => {
         for (let i = 0; i < d.n; i++) roamers.push({ kind: d.kind, type: d.type });
         if (d.n > 0) {
@@ -2113,7 +2224,9 @@ const GameCore = (() => {
        その木の枝の子（＋葉陰の半隠れ）を全部見つけてから木をタップすると木が消える */
     let perchCount = 0;
     if (world !== "cave") {
-      const perchTypes = ["animal_fukurou", "animal_bird", "animal_risu"]
+      const perchTypes = (sp.night
+        ? ["animal_fukurou", "animal_koumori", "animal_obake"]
+        : ["animal_fukurou", "animal_bird", "animal_risu"])
         .filter(id => typeById[id] && (!typeById[id].worlds || typeById[id].worlds.indexOf(world) >= 0));
       const trees = shuffle(objects.filter(o => o.shrinkable), rnd);
       const perchOrder = shuffle(perchTypes.slice(), rnd);
@@ -2162,7 +2275,7 @@ const GameCore = (() => {
     }
 
     return { stageIdx, world, objects, mushrooms, quests, slots: sp.slots, flow, carried, turtles, roamers, perchCount,
-             lantern: lanternOf(P, sp), special: !!sp.special };
+             lantern: lanternOf(P, sp), night: !!sp.night, special: !!sp.special };
   }
 
   /* トレイ制約シミュレーション:
@@ -2278,9 +2391,11 @@ const GameCore = (() => {
     if (gen.world === "cave" && roamers.length) errors.push("roamers in cave");
     if (gen.world !== "cave" && (!P.creatures || P.creatures.roamAsTargets !== false)) {
       const CR = P.creatures || {};
-      const want = { animal_butterfly: CR.butterflies || 0,
-                     animal_bug: CR.bugs != null ? CR.bugs : (CR.bug ? 1 : 0),
-                     animal_bird_fly: CR.birds != null ? CR.birds : 1 };
+      const want = gen.night
+        ? { animal_koumori: nightOf(P).bats }
+        : { animal_butterfly: CR.butterflies || 0,
+            animal_bug: CR.bugs != null ? CR.bugs : (CR.bug ? 1 : 0),
+            animal_bird_fly: CR.birds != null ? CR.birds : 1 };
       Object.keys(want).forEach(t => {
         const got = roamers.filter(r => r.type === t).length;
         if (got !== want[t]) errors.push("roamer count " + t + " " + got + " != " + want[t]);
@@ -2361,13 +2476,16 @@ const GameCore = (() => {
       if (d && d.worlds && d.worlds.indexOf(gen.world) < 0)
         errors.push("object not in world obj=" + i + " id=" + o.id + " world=" + gen.world);
     });
-    /* ランタン制約（洞窟）: 明かりは自由に動かせるので、半径が正で、
-       全キノコ中心が「フィールド内のどこかに明かりを置けば照らせる」位置にあれば解ける。
-       明かり中心はフィールド内にクランプされる前提で、格子状の候補位置で被覆を確認する */
-    if (gen.world === "cave") {
+    /* 夜ステージ制約: 月明かりは自由に動かせるので、半径が正で暗さが上限以下、
+       全キャラ中心が「フィールド内のどこかに明かりを置けば照らせる」位置にあれば解ける。
+       洞窟を含む非夜ステージに暗闇（lantern）があってはならない。
+       夜の動物は夜行性だけ・ヘビ/トカゲ/おばけのどれかが必ず出ること、
+       昼に夜専用キャラが出ないことも保証する */
+    if (gen.night) {
       const L = gen.lantern;
-      if (!L || !(L.radius > 0)) errors.push("cave stage without valid lantern");
+      if (!L || !(L.radius > 0)) errors.push("night stage without valid moonlight");
       else {
+        if (L.darkness > 0.85) errors.push("night too dark darkness=" + L.darkness);
         const step = Math.max(2, L.radius / 2);
         mush.forEach((m, i) => {
           const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
@@ -2375,11 +2493,24 @@ const GameCore = (() => {
           for (let lx = 0; lx <= P.fieldW && !coverable; lx += step)
             for (let ly = 0; ly <= P.fieldH && !coverable; ly += step)
               if (lanternCovers(L, lx, ly, cx, cy)) coverable = true;
-          if (!coverable) errors.push("mushroom not coverable by lantern mush=" + i);
+          if (!coverable) errors.push("mushroom not coverable by moonlight mush=" + i);
         });
       }
-    } else if (gen.lantern) {
-      errors.push("lantern in non-cave world");
+      gen.quests.forEach(q => {
+        const t = typeDefById[q.type];
+        if (t && t.animal && !t.night) errors.push("day animal in night stage type=" + q.type);
+      });
+      if (!gen.quests.some(q => ["animal_hebi", "animal_tokage", "animal_obake"].indexOf(q.type) >= 0))
+        errors.push("night stage without snake/lizard/ghost");
+      const nightAnimalKinds = new Set(gen.quests.filter(q => typeDefById[q.type] && typeDefById[q.type].animal).map(q => q.type));
+      if (nightAnimalKinds.size < nightOf(P).guaranteedAnimalTypes)
+        errors.push("night animal kinds " + nightAnimalKinds.size + " < " + nightOf(P).guaranteedAnimalTypes);
+    } else {
+      if (gen.lantern) errors.push("darkness in non-night world=" + gen.world);
+      gen.quests.forEach(q => {
+        const t = typeDefById[q.type];
+        if (t && t.nightOnly) errors.push("night-only type in day stage type=" + q.type);
+      });
     }
     const objById = Object.fromEntries(gen.objects.map(o => [o.uid || o.id, o]));
     /* オブジェクトの分類・配置ルール（v5）:
@@ -2498,7 +2629,7 @@ const GameCore = (() => {
     return null;
   }
 
-  return { mulberry32, shuffle, generateStage, validateStage, generateValidStage, simulateTray, overlapRatio, rectOf, objRectOf, tappableFrac, objOnWater, appearanceOf, minWUnits, pickTierIdx, stackHides, discoveryOf, riverOf, pondOf, caveOf, lanternOf, lanternCovers, riverCenterX };
+  return { mulberry32, shuffle, generateStage, validateStage, generateValidStage, simulateTray, overlapRatio, rectOf, objRectOf, tappableFrac, objOnWater, appearanceOf, minWUnits, pickTierIdx, stackHides, discoveryOf, riverOf, pondOf, nightOf, lanternOf, lanternCovers, riverCenterX };
 })();
 
 /* ============================================================
@@ -2657,6 +2788,7 @@ if (typeof document !== "undefined") {
     S.mushrooms.forEach(m => { m.wasBlocked = isBlocked(m); });
     field.style.background = 'url("' + P.worlds[world].bg + '") center/cover no-repeat';
     stageLabel.textContent = ((P.worlds[world] && P.worlds[world].name) || "") +
+      (sp.night ? " 🌙夜" : "") +
       " ステージ " + (idx + 1) + " / " + STAGE_COUNT + (sp.special ? " ★特別" : "");
     document.getElementById("prev-stage").disabled = idx <= 0;
     document.getElementById("next-stage").disabled =
@@ -2676,7 +2808,8 @@ if (typeof document !== "undefined") {
     else if (idx === 11) showBubble("しずむ キノコは まっていると うかんでくるよ。カメの せなかにも 気づいてね", 6000);
     else if (idx === 12) showBubble("いけでは カメや はっぱ、まるたに のって うかんでいるよ。しずむまえに タップ！", 6000);
     else if (idx === 13) showBubble("木の うしろ、かわの なか、とりの あし…いろんな ところに かくれているよ", 6000);
-    else if (idx === 14) showBubble("どうくつは まっくら！ランタンの あかりを タップや ドラッグで うごかして キノコを さがしてね", 7000);
+    else if (sp.night) showBubble("よるの ステージ！くらい ところでは どうぶつの 目だけが 光っているよ。画面を タップや ドラッグすると 月明かりが ついてくるよ", 7000);
+    else if (idx === 14) showBubble("どうくつに 入ったよ。ひかる キノコや 水晶が あるよ", 6000);
     else if (sp.special) showBubble("★とくべつステージ！キノコが たくさん かくれているよ", 5500);
     else hideBubble();
   }
@@ -2716,7 +2849,7 @@ if (typeof document !== "undefined") {
   }
 
   function renderField() {
-    field.querySelectorAll(".mush,.obj,.sparkle,.flow-item,.fx,.carry-item,.pond-turtle,#darkness,#lantern-glow,#lantern").forEach(e => e.remove());
+    field.querySelectorAll(".mush,.obj,.sparkle,.flow-item,.fx,.carry-item,.pond-turtle,#darkness,#lantern-glow,#night-moon,.eye-glow").forEach(e => e.remove());
     // キノコ
     S.mushrooms.forEach(m => {
       const el = document.createElement("div");
@@ -2754,7 +2887,8 @@ if (typeof document !== "undefined") {
         if (tree && tree.el) m.el.style.zIndex = parseInt(tree.el.style.zIndex, 10) + 5;
       }
     });
-    // 洞窟: 暗闇とランタンを最前面に（バブル・ヒントの光はさらに上）
+    // 夜: 暗闇と月明かりを最前面にし、動物の目だけを暗闇の上で光らせる
+    // （バブル・ヒントの光はさらに上）。洞窟に暗闇はない
     if (S.lantern) {
       const dark = document.createElement("div");
       dark.id = "darkness";
@@ -2763,17 +2897,31 @@ if (typeof document !== "undefined") {
       glow.id = "lantern-glow";
       field.appendChild(glow);
       S.glowEl = glow;
-      const lan = document.createElement("div");
-      lan.id = "lantern";
-      lan.style.width = S.lantern.lanternW + "%";
-      lan.innerHTML = '<img src="' + P.fx.lantern.img + '" alt="">';
-      field.appendChild(lan);
-      S.darkEl = dark; S.lanternEl = lan;
+      const moon = document.createElement("div");
+      moon.id = "night-moon";
+      moon.textContent = "🌙";
+      field.appendChild(moon);
+      S.darkEl = dark; S.lanternEl = null;
+      // 目だけ光る: 夜行性動物（枝止まり含む）の目の位置に光の点を置く
+      S.mushrooms.forEach((m, i) => {
+        const def = typeById[m.type];
+        if (!def || !def.animal) return;
+        const eye = document.createElement("div");
+        eye.className = "eye-glow";
+        const spread = def.eyeSpread != null ? def.eyeSpread : 0.16;
+        const eyeY = def.eyeY != null ? def.eyeY : 0.32;
+        eye.style.left = (m.x + m.w * (0.5 - spread)) + "%";
+        eye.style.top = ((m.y + m.h * eyeY) / (P.fieldH / P.fieldW)) + "%";
+        eye.style.width = (m.w * spread * 2) + "%";
+        eye.style.animationDelay = ((i * 0.37) % 3.4).toFixed(2) + "s";
+        field.appendChild(eye);
+        m.eyeEl = eye;
+      });
       updateLantern();
     }
   }
 
-  /* ランタンの位置・暗闇グラデーションを反映する。
+  /* 月明かりの位置・暗闇グラデーションを反映する。
      半径はフィールド単位→px換算（縦横とも1単位の実寸は同じ） */
   function updateLantern() {
     if (!S || !S.lantern || !S.darkEl) return;
@@ -2795,15 +2943,17 @@ if (typeof document !== "undefined") {
       "rgba(5,8,20,0) 0px, rgba(5,8,20,0) " + rPx.toFixed(1) + "px, " +
       "rgba(5,8,20," + L.darkness + ") " + (rPx + fPx).toFixed(1) + "px, " +
       "rgba(5,8,20," + L.darkness + ") 100%)";
-    /* 明かり内の暖色ティント（中心が明るく、縁で消える） */
+    /* 明かり内の月明かりティント（中心が明るく、縁で消える） */
     if (S.glowEl) {
       S.glowEl.style.background =
         "radial-gradient(circle at " + cxPct + "% " + cyPct + "%, " +
-        "rgba(255,205,110,0.20) 0px, rgba(255,205,110,0.08) " + (rPx * 0.7).toFixed(1) + "px, " +
-        "rgba(255,205,110,0) " + rPx.toFixed(1) + "px)";
+        "rgba(175,205,255,0.20) 0px, rgba(175,205,255,0.08) " + (rPx * 0.7).toFixed(1) + "px, " +
+        "rgba(175,205,255,0) " + rPx.toFixed(1) + "px)";
     }
-    S.lanternEl.style.left = cxPct + "%";
-    S.lanternEl.style.top = cyPct + "%";
+    if (S.lanternEl) {
+      S.lanternEl.style.left = cxPct + "%";
+      S.lanternEl.style.top = cyPct + "%";
+    }
   }
 
   function moveLanternTo(clientX, clientY) {
@@ -2815,7 +2965,7 @@ if (typeof document !== "undefined") {
     updateLantern();
   }
 
-  /* そのキノコ／物が今ランタンの明かりの中にあるか（洞窟以外は常時true） */
+  /* そのキノコ／物が今月明かりの中にあるか（夜以外は常時true） */
   function isLit(cx, cy) {
     if (!S || !S.lantern) return true;
     return GameCore.lanternCovers(S.lantern, S.lantern.x, S.lantern.y, cx, cy);
@@ -3032,7 +3182,7 @@ if (typeof document !== "undefined") {
     let sx = 0, sy = 0, st = 0, wasLit = true;
     el.addEventListener("pointerdown", e => {
       sx = e.clientX; sy = e.clientY; st = Date.now();
-      // 洞窟: 触れた時点で暗闇の中だったキノコは、そのタップでは取れない
+      // 夜: 触れた時点で暗闇の中だったキノコは、そのタップでは取れない
       // （同じタップで明かりが移動してきても収穫にはならない）
       wasLit = isLit(m.x + m.w / 2, m.y + m.h / 2);
       e.preventDefault();
@@ -3096,6 +3246,7 @@ if (typeof document !== "undefined") {
       return;
     }
     const qi = S.active.findIndex(q => q.type === m.type);
+    if (m.eyeEl) { m.eyeEl.remove(); m.eyeEl = null; }
     if (qi >= 0) {
       // 収穫: コンボ音＋お題表示へ飛ぶ
       m.collected = true;
@@ -3294,7 +3445,7 @@ if (typeof document !== "undefined") {
     if (target) tapMushroom(target, e.clientX, e.clientY);
   });
 
-  /* --- 洞窟: ランタンの移動（フィールドのタップ／ドラッグ） ---
+  /* --- 夜: 月明かりの移動（フィールドのタップ／ドラッグ） ---
      キノコや物のハンドラは止めない。明かりの中の対象は通常通りタップでき、
      暗闇へのタップは明かり移動だけになる（対象側の wasLit ガードと組み合わせる） */
   field.addEventListener("pointerdown", e => {
@@ -3635,7 +3786,14 @@ if (typeof document !== "undefined") {
     };
     S.gen.roamers.forEach(r => {
       const def = typeById[r.type];
-      if (r.kind === "bfly") {
+      if (r.kind === "bat") {
+        const el = mk(def, 16, 850); // 夜は暗闇より前面で、目と姿がうっすら見える
+        el.classList.add("bfly");
+        const c = { kind: "bat", type: r.type, img: def.img, el, gone: false,
+          bx: 14 + Math.random() * 55, by: 14 + Math.random() * 70,
+          ph: Math.random() * 6.28, sp: 0.5 + Math.random() * 0.4, amp: 11 + Math.random() * 10 };
+        attachTap(el, c); S.creatures.push(c);
+      } else if (r.kind === "bfly") {
         const el = mk(P.fx.butterfly, 11, 300);
         el.classList.add("bfly");
         const c = { kind: "bfly", type: r.type, img: def.img, el, gone: false,
@@ -3682,7 +3840,7 @@ if (typeof document !== "undefined") {
     const t = ts / 1000;
     for (const c of S.creatures) {
       if (c.gone) continue;
-      if (c.kind === "bfly") {
+      if (c.kind === "bfly" || c.kind === "bat") {
         const ph = t * c.sp + c.ph;
         c.el.style.left = (c.bx + Math.sin(ph * 0.7) * c.amp) + "%";
         c.el.style.top = ((c.by + Math.sin(ph * 1.35) * 3.5) / 1.5) + "%";
@@ -3777,7 +3935,7 @@ if (typeof document !== "undefined") {
     const exposed = landTargets.filter(m => !isBlocked(m));
     if (exposed.length) {
       const pick = exposed[Math.floor(Math.random() * exposed.length)];
-      if (S.lantern) { // 洞窟: 暗闇の中を光らせても見えないので、明かりごと連れていく
+      if (S.lantern) { // 夜: 暗闇の中を光らせても見えないので、明かりごと連れていく
         S.lantern.x = pick.x + pick.w / 2;
         S.lantern.y = pick.y + pick.h / 2;
         updateLantern();
@@ -3907,7 +4065,7 @@ if (typeof document !== "undefined") {
     { img: "assets/m_aka_bigdots.png", title: "トレイは 6枠",
       text: "トレイが いっぱいに なると ゲームオーバー。お題が 進むと、トレイの子は 自動で 出ていくよ。" },
     { img: "assets/obj_tree.png", title: "かくれた子も いるよ",
-      text: "物の うしろや キノコの 下にも かくれているよ。軽い物は ドラッグ、木は タップで 小さく なるよ。" },
+      text: "物の うしろや キノコの 下にも かくれているよ。軽い物は ドラッグできるよ。木の 枝にも どうぶつが とまっているよ。" },
     { img: "assets/fx_bird.png", title: "ヒントと 広告",
       text: "困ったら ヒントボタン（短い広告の あとに 教えてくれるよ）。3ステージ クリアごとに 短い広告が 入るよ。" },
   ];
