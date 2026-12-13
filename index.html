@@ -95,8 +95,9 @@
     font-size:13px; line-height:1; pointer-events:none; white-space:nowrap;
     filter:drop-shadow(0 1px 1px rgba(0,0,0,.25));
   }
-  /* 環境アニメーション（タップ判定なし） */
+  /* 回遊するどうぶつ（蝶・てんとうむし・ことり）: お題と同じ扱いでタップで取れる */
   .fx { position:absolute; pointer-events:none; }
+  .fx.roamer { pointer-events:auto; cursor:pointer; }
   .fx img { width:100%; display:block; pointer-events:none; -webkit-user-drag:none; }
   .bfly img { animation:flap .26s ease-in-out infinite alternate; transform-origin:50% 50%; }
   @keyframes flap { from { transform:scaleX(1); } to { transform:scaleX(.5); } }
@@ -112,7 +113,25 @@
   .flow-item.collected { animation:collect .3s ease forwards; }
   /* 沈む個体: 水中では半透明でタップ不可、浮き上がると戻る */
   .flow-item.sunk { pointer-events:none; }
-  .flow-item.sunk .flow-in { transform:translateY(38%); opacity:.45; }
+  .flow-item.sunk .flow-in { transform:translateY(38%) scale(.94); opacity:.45; filter:saturate(.6) brightness(.92); }
+  /* 水面の演出: 浮かんで上下にゆれる（bob）＋波紋（ripple）＋沈む直前の小刻みな揺れ */
+  .bob { animation:bob var(--bob-dur,2.4s) ease-in-out infinite alternate; }
+  @keyframes bob { from { transform:translateY(-1.6%) rotate(-1.6deg); } to { transform:translateY(2.2%) rotate(1.6deg); } }
+  .flow-item.sunk .bob, .pond-turtle.sunk .bob { animation:none; }
+  .ripple {
+    position:absolute; left:50%; top:72%; width:120%; aspect-ratio:3.2;
+    transform:translate(-50%,-50%); border:2px solid rgba(255,255,255,.75);
+    border-radius:50%; pointer-events:none;
+    animation:ripple var(--ripple-dur,2.8s) ease-out infinite;
+  }
+  .ripple.r2 { animation-delay:calc(var(--ripple-dur,2.8s) / 2); }
+  @keyframes ripple {
+    0% { transform:translate(-50%,-50%) scale(.45); opacity:.85; }
+    100% { transform:translate(-50%,-50%) scale(1.25); opacity:0; }
+  }
+  .sinking-soon .flow-in, .sinking-soon .tin { animation:sinkwarn .16s ease-in-out infinite alternate; }
+  @keyframes sinkwarn { from { transform:translateY(0) rotate(-1deg); } to { transform:translateY(4%) rotate(1deg); } }
+  .flow-item .vehicle, .pond-turtle .timg { filter:drop-shadow(0 3px 3px rgba(20,60,40,.35)); }
   /* 鳥に運ばれるキノコ（発見要素・タップ対象） */
   .carry-item { position:absolute; cursor:pointer; }
   .carry-item img { display:block; pointer-events:none; -webkit-user-drag:none; }
@@ -126,7 +145,8 @@
   .pond-turtle .timg { width:100%; }
   .pond-turtle .tmush { position:absolute; left:50%; transform:translateX(-50%); top:-48%; width:55%; }
   .pond-turtle.sunk { pointer-events:none; }
-  .pond-turtle.sunk .tin { transform:translateY(34%); opacity:.45; }
+  .pond-turtle.sunk .tin { transform:translateY(34%) scale(.94); opacity:.45; filter:saturate(.6) brightness(.92); }
+  .pond-turtle .ripple { top:78%; width:110%; }
   /* 洞窟ワールド: ランタンの明かりの外を覆う暗闇（タップは透過し、明かり移動で受ける）。
      暗闇は radial-gradient 背景で描く（円内 alpha0・外側 darkness）。
      CSSマスク方式は環境により効かず円内が見えなくなったため使わない。
@@ -215,6 +235,30 @@
   #ad-bar { height:100%; width:0%; background:#ffb52e; }
   #ad-close:disabled { opacity:.4; }
   #tutorial-overlay { z-index:1100; }
+  /* オープニング（タイトル）画面 */
+  #opening-overlay {
+    z-index:1050; background:url("assets/bg_forest.jpg") center/cover no-repeat;
+  }
+  #opening-overlay::before {
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(rgba(24,44,20,.18), rgba(24,44,20,.42));
+  }
+  #opening-panel {
+    position:relative; text-align:center; width:min(88vw,360px);
+    background:rgba(255,250,240,.92); border:4px solid #e0a83e; border-radius:26px;
+    padding:26px 22px 22px; box-shadow:0 12px 34px rgba(0,0,0,.4);
+  }
+  #opening-chars { display:flex; justify-content:center; align-items:flex-end; gap:6px; margin-bottom:2px; }
+  #opening-chars img { height:64px; object-fit:contain; animation:opening-bob 1.6s ease-in-out infinite alternate; }
+  #opening-chars img:nth-child(2) { height:84px; animation-delay:.25s; }
+  #opening-chars img:nth-child(3) { animation-delay:.5s; }
+  @keyframes opening-bob { from { transform:translateY(0); } to { transform:translateY(-7px); } }
+  #opening-title {
+    font-size:42px; font-weight:900; color:#5b4226; letter-spacing:2px;
+    text-shadow:0 2px 0 #ffe9b8; margin:4px 0 2px;
+  }
+  #opening-subtitle { font-size:15px; font-weight:700; color:#7a6a55; margin-bottom:16px; }
+  #opening-progress { font-size:12px; color:#a07c3f; margin-top:12px; font-weight:700; }
   #tutorial-img { height:92px; max-width:70%; object-fit:contain; margin:4px auto 8px; display:block; }
   #tutorial-dots { font-size:13px; letter-spacing:5px; color:#c9a45c; margin-bottom:6px; }
   .ad-placeholder {
@@ -224,7 +268,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213c",
+  "buildId": "TEST 2026-1213d",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -255,6 +299,16 @@
   "tutorial": {
     "enabled": true
   },
+  "opening": {
+    "enabled": true,
+    "title": "キノコさがし",
+    "subtitle": "お題の子を みつけて タップ！"
+  },
+  "waterFx": {
+    "bobSeconds": 2.4,
+    "rippleSeconds": 2.8,
+    "sinkWarnMs": 800
+  },
   "combo": {
     "scaleSemitones": [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24],
     "maxSteps": 10
@@ -262,7 +316,9 @@
   "creatures": {
     "butterflies": 3,
     "bugs": 2,
+    "birds": 1,
     "bug": true,
+    "roamAsTargets": true,
     "birdMin": 9000,
     "birdMax": 16000
   },
@@ -1175,6 +1231,22 @@
   </footer>
 </div>
 
+<div id="opening-overlay" class="overlay hidden">
+  <div id="opening-panel">
+    <div id="opening-chars">
+      <img src="assets/fx_butterfly.png" alt="">
+      <img src="assets/m_murasaki_star.png" alt="">
+      <img src="assets/m_aka_bigdots.png" alt="">
+    </div>
+    <div id="opening-title">キノコさがし</div>
+    <div id="opening-subtitle">お題の子を みつけて タップ！</div>
+    <button id="opening-start" style="display:block;width:100%;height:54px;border-radius:27px;border:none;cursor:pointer;background:linear-gradient(#8fd07a,#5da244);color:#fff;font-size:20px;font-weight:800;box-shadow:0 4px 0 #437434;">▶ はじめる</button>
+    <button id="opening-first" style="display:none;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">ステージ1から</button>
+    <button id="opening-tutorial" style="display:block;width:100%;height:42px;border-radius:21px;margin-top:10px;cursor:pointer;background:#fff;border:2px solid #8a6b42;color:#5b4226;font-size:15px;font-weight:700;">？ あそびかた</button>
+    <div id="opening-progress"></div>
+  </div>
+</div>
+
 <div id="ad-modal" class="overlay hidden">
   <div class="panel">
     <h2 id="ad-title">📺 広告</h2>
@@ -1532,11 +1604,33 @@ const GameCore = (() => {
     const typeIds = pickTypes(P, sp, rnd);
     const counts = distributeCounts(sp, typeIds, rnd);
     const quests = shuffle(typeIds.map((id, i) => ({ type: id, count: counts[i] })), rnd);
-    const totalMush = quests.reduce((a, q) => a + q.count, 0);
+    /* 静的配置（陸＋流れ＋亀＋運搬）の内訳は回遊どうぶつを足す前に確定する */
     let specs = [];
     quests.forEach(q => { for (let i = 0; i < q.count; i++) specs.push(q.type); });
     specs = shuffle(specs, rnd);
-
+    const totalMush = specs.length;
+    /* 回遊するどうぶつ（蝶・てんとうむし・ことり）もお題と同じ扱い:
+       見た目が同じなのに取れないオブジェ扱いは混同のもとなので、
+       全員タップで取れる対象としてお題個数に数える（洞窟にはいない）。
+       お題カードに出ていない間にタップしたら通常ルールでトレイに入る */
+    const roamers = [];
+    const CR = P.creatures || {};
+    if (world !== "cave" && CR.roamAsTargets !== false) {
+      const defs = [
+        { kind: "bfly", type: "animal_butterfly", n: CR.butterflies || 0 },
+        { kind: "bug", type: "animal_bug", n: CR.bugs != null ? CR.bugs : (CR.bug ? 1 : 0) },
+        { kind: "bird", type: "animal_bird", n: CR.birds != null ? CR.birds : 1 },
+      ];
+      defs.forEach(d => {
+        for (let i = 0; i < d.n; i++) roamers.push({ kind: d.kind, type: d.type });
+        if (d.n > 0) {
+          const q = quests.find(q => q.type === d.type);
+          if (q) q.count += d.n; else quests.push({ type: d.type, count: d.n });
+        }
+      });
+      const shuffled = shuffle(quests, rnd);
+      quests.length = 0; shuffled.forEach(q => quests.push(q));
+    }
     /* --- 動的要素の切り分け ---
        流れるキノコ（川）と亀の背のキノコ（池）は「常時または周期的に必ず到達可能」な
        発見要素として扱い、陸上配置からは外す。どちらも全消し・お題の対象に含まれる */
@@ -1558,7 +1652,9 @@ const GameCore = (() => {
     if (world === "pond") {
       const wantT = sp.turtles != null ? sp.turtles : POND.turtleCount;
       const nT = Math.min(wantT, Math.max(0, specs.length - 4));
-      for (let i = 0; i < nT; i++) turtles.push({ type: specs.pop() });
+      const pondVehicles = ["turtle", "leaf", "log"];
+      for (let i = 0; i < nT; i++)
+        turtles.push({ type: specs.pop(), vehicle: pondVehicles[i % pondVehicles.length] });
     }
 
     /* --- オブジェクト配置 --- */
@@ -1898,7 +1994,7 @@ const GameCore = (() => {
       }
     }
 
-    return { stageIdx, world, objects, mushrooms, quests, slots: sp.slots, flow, carried, turtles,
+    return { stageIdx, world, objects, mushrooms, quests, slots: sp.slots, flow, carried, turtles, roamers,
              lantern: lanternOf(P, sp), special: !!sp.special };
   }
 
@@ -1920,6 +2016,7 @@ const GameCore = (() => {
     (gen.flow || []).forEach(f => mush.push({ type: f.type, coveredBy: null, tier: 1, gone: false, idx: mush.length }));
     if (gen.carried) mush.push({ type: gen.carried.type, coveredBy: null, tier: 1, gone: false, idx: mush.length });
     (gen.turtles || []).forEach(t => mush.push({ type: t.type, coveredBy: null, tier: 1, gone: false, idx: mush.length }));
+    (gen.roamers || []).forEach(r => mush.push({ type: r.type, coveredBy: null, tier: 1, gone: false, idx: mush.length }));
     const slots = gen.slots;
     const queue = gen.quests.map(q => ({ type: q.type, count: q.count }));
     let active = queue.splice(0, slots);
@@ -2006,9 +2103,22 @@ const GameCore = (() => {
     const turtles = gen.turtles || [];
     /* 個数: 陸＋流れ＋亀＋運搬 の合計がお題合計＝ステージ総数と一致すること。
        動的要素は「周期的に必ずタップ可能になる」ことを到達可能性の前提とする */
-    const dynCount = flow.length + turtles.length + (gen.carried ? 1 : 0);
+    const roamers = gen.roamers || [];
+    const dynCount = flow.length + turtles.length + (gen.carried ? 1 : 0) + roamers.length;
     const sum = gen.quests.reduce((a, q) => a + q.count, 0);
-    if (sum !== sp.total) errors.push("quest sum " + sum + " != total " + sp.total);
+    if (sum !== sp.total + roamers.length)
+      errors.push("quest sum " + sum + " != total+roamers " + (sp.total + roamers.length));
+    if (gen.world === "cave" && roamers.length) errors.push("roamers in cave");
+    if (gen.world !== "cave" && (!P.creatures || P.creatures.roamAsTargets !== false)) {
+      const CR = P.creatures || {};
+      const want = { animal_butterfly: CR.butterflies || 0,
+                     animal_bug: CR.bugs != null ? CR.bugs : (CR.bug ? 1 : 0),
+                     animal_bird: CR.birds != null ? CR.birds : 1 };
+      Object.keys(want).forEach(t => {
+        const got = roamers.filter(r => r.type === t).length;
+        if (got !== want[t]) errors.push("roamer count " + t + " " + got + " != " + want[t]);
+      });
+    }
     if (sum !== mush.length + dynCount)
       errors.push("item count " + (mush.length + dynCount) + " != quest sum " + sum);
     const perType = {};
@@ -2016,6 +2126,7 @@ const GameCore = (() => {
     flow.forEach(f => { perType[f.type] = (perType[f.type] || 0) + 1; });
     turtles.forEach(t => { perType[t.type] = (perType[t.type] || 0) + 1; });
     if (gen.carried) perType[gen.carried.type] = (perType[gen.carried.type] || 0) + 1;
+    roamers.forEach(r => { perType[r.type] = (perType[r.type] || 0) + 1; });
     gen.quests.forEach(q => {
       if (perType[q.type] !== q.count) errors.push("count mismatch type=" + q.type);
     });
@@ -2034,6 +2145,10 @@ const GameCore = (() => {
     if (gen.world === "pond") {
       const wantT = Math.min(sp.turtles != null ? sp.turtles : POND.turtleCount, Math.max(0, sp.total - 4));
       if (turtles.length !== wantT) errors.push("turtle count " + turtles.length + " != " + wantT);
+      turtles.forEach((t, i) => {
+        if (["turtle", "leaf", "log"].indexOf(t.vehicle) < 0)
+          errors.push("bad pond vehicle turtle=" + i + " " + t.vehicle);
+      });
     } else if (turtles.length) {
       errors.push("turtle items in non-pond world");
     }
@@ -2291,7 +2406,7 @@ if (typeof document !== "undefined") {
   bubble.addEventListener("pointerdown", closeBubbleByTap);
   bubble.addEventListener("pointerup", e => { e.preventDefault(); e.stopPropagation(); });
   function modalOpen() {
-    return ["ad-modal", "tutorial-overlay", "clear-overlay", "over-overlay"].some(id => {
+    return ["ad-modal", "tutorial-overlay", "clear-overlay", "over-overlay", "opening-overlay"].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains("hidden");
     });
@@ -2373,7 +2488,7 @@ if (typeof document !== "undefined") {
     else if (idx === 2 && attempt === 0) showBubble("キノコの 下に キノコが かくれていることも あるよ。上のキノコを タップすると トレイに はいって 下が 出てくるよ", 6500);
     else if (idx === 10) showBubble("かわの ほとりにも キノコが あるよ。さりげなく ながれてくる キノコにも 気づいてね", 6500);
     else if (idx === 11) showBubble("しずむ キノコは まっていると うかんでくるよ。カメの せなかにも 気づいてね", 6000);
-    else if (idx === 12) showBubble("いけの カメが キノコを せおって およいでいるよ。うかんでいるときに タップ！", 6000);
+    else if (idx === 12) showBubble("いけでは カメや はっぱ、まるたに のって うかんでいるよ。しずむまえに タップ！", 6000);
     else if (idx === 13) showBubble("木の うしろ、かわの なか、とりの あし…いろんな ところに かくれているよ", 6000);
     else if (idx === 14) showBubble("どうくつは まっくら！ランタンの あかりを タップや ドラッグで うごかして キノコを さがしてね", 7000);
     else if (sp.special) showBubble("★とくべつステージ！キノコが たくさん かくれているよ", 5500);
@@ -3033,8 +3148,12 @@ if (typeof document !== "undefined") {
     el.className = "flow-item";
     el.style.width = w + "%";
     el.style.zIndex = 50;
-    el.innerHTML = '<div class="flow-in"><img class="vehicle" src="' + vdef.img + '" alt="">' +
-      '<img class="fmush" src="' + def.img + '" alt=""></div>';
+    const WFX = P.waterFx || {};
+    el.innerHTML = '<div class="flow-in"><span class="ripple"></span><span class="ripple r2"></span>' +
+      '<div class="bob"><img class="vehicle" src="' + vdef.img + '" alt="">' +
+      '<img class="fmush" src="' + def.img + '" alt=""></div></div>';
+    el.style.setProperty("--bob-dur", ((WFX.bobSeconds || 2.4) * (0.85 + Math.random() * 0.4)).toFixed(2) + "s");
+    el.style.setProperty("--ripple-dur", (WFX.rippleSeconds || 2.8) + "s");
     el.querySelector(".vehicle").style.width = (vdef.wMul * 100) + "%";
     el.querySelector(".fmush").style.transform = it.flip ? "scaleX(-1)" : "none";
     let sx = 0, sy = 0, st = 0;
@@ -3074,8 +3193,10 @@ if (typeof document !== "undefined") {
       // 沈む個体は浮上／水没を繰り返す（必ず浮き上がるので詰みにはならない）
       if (it.sinker) {
         it.phaseMs += dt * 1000;
+        const warnMs = (P.waterFx && P.waterFx.sinkWarnMs) || 800;
+        it.el.classList.toggle("sinking-soon", !it.sunk && it.phaseMs > it.upMs - warnMs);
         if (!it.sunk && it.phaseMs > it.upMs) {
-          it.sunk = true; it.phaseMs = 0; it.el.classList.add("sunk");
+          it.sunk = true; it.phaseMs = 0; it.el.classList.add("sunk"); it.el.classList.remove("sinking-soon");
         } else if (it.sunk && it.phaseMs > it.downMs) {
           it.sunk = false; it.phaseMs = 0; it.el.classList.remove("sunk");
         }
@@ -3200,14 +3321,19 @@ if (typeof document !== "undefined") {
     S.pondTurtles = [];
     if (!S || S.world !== "pond" || !S.gen.turtles) return;
     const PD = GameCore.pondOf(P);
+    const pondVehicleImg = { turtle: P.fx.turtle.img, leaf: P.fx.leaf.img, log: "assets/obj_log.png" };
     S.gen.turtles.forEach((t, i) => {
       const def = typeById[t.type];
       const el = document.createElement("div");
       el.className = "pond-turtle";
       el.style.width = PD.turtleW + "%";
       el.style.zIndex = 60;
-      el.innerHTML = '<div class="tin"><img class="timg" src="' + P.fx.turtle.img + '" alt="">' +
-        '<img class="tmush" src="' + def.img + '" alt=""></div>';
+      const WFX = P.waterFx || {};
+      el.innerHTML = '<div class="tin"><span class="ripple"></span><span class="ripple r2"></span>' +
+        '<div class="bob"><img class="timg" src="' + (pondVehicleImg[t.vehicle] || P.fx.turtle.img) + '" alt="">' +
+        '<img class="tmush" src="' + def.img + '" alt=""></div></div>';
+      el.style.setProperty("--bob-dur", ((WFX.bobSeconds || 2.4) * (0.85 + Math.random() * 0.4)).toFixed(2) + "s");
+      el.style.setProperty("--ripple-dur", (WFX.rippleSeconds || 2.8) + "s");
       const it = {
         type: t.type, img: def.img, el, has: true,
         seg: (i * 2) % PD.path.length, prog: Math.random() * 0.8,
@@ -3252,8 +3378,10 @@ if (typeof document !== "undefined") {
     for (const it of S.pondTurtles) {
       // 浮上／水没サイクル（必ず浮き上がる）
       it.phaseMs += dt * 1000;
+      const warnMs = (P.waterFx && P.waterFx.sinkWarnMs) || 800;
+      it.el.classList.toggle("sinking-soon", !it.sunk && it.phaseMs > it.upMs - warnMs);
       if (!it.sunk && it.phaseMs > it.upMs) {
-        it.sunk = true; it.phaseMs = 0; it.el.classList.add("sunk");
+        it.sunk = true; it.phaseMs = 0; it.el.classList.add("sunk"); it.el.classList.remove("sinking-soon");
       } else if (it.sunk && it.phaseMs > it.downMs) {
         it.sunk = false; it.phaseMs = 0; it.el.classList.remove("sunk");
       }
@@ -3283,50 +3411,84 @@ if (typeof document !== "undefined") {
     }
   }
 
-  /* --- 環境アニメーション（蝶・虫・鳥。タップ判定なし） --- */
+  /* --- 回遊するどうぶつ（蝶・てんとうむし・ことり） ---
+     お題と同じ見た目なのでオブジェ扱いにせず、全員タップで取れる対象にする。
+     お題カードに出ていれば収穫、出ていなければ通常ルールでトレイに入る。
+     ことりは周期的に横切り、取るまで何度でも来る（詰みにならない） */
   function setupCreatures(enabled) {
     field.querySelectorAll(".fx").forEach(e => e.remove());
     S.creatures = [];
-    if (!enabled || !P.creatures) return;
+    if (!enabled || !S.gen.roamers) return;
     const mk = (fx, w, z) => {
       const el = document.createElement("div");
-      el.className = "fx";
+      el.className = "fx roamer";
       el.style.width = w + "%";
       el.style.zIndex = z;
       el.innerHTML = '<img src="' + fx.img + '" alt="">';
       field.appendChild(el);
       return el;
     };
-    for (let i = 0; i < (P.creatures.butterflies || 0); i++) {
-      const el = mk(P.fx.butterfly, 11, 300);
-      el.classList.add("bfly");
-      S.creatures.push({
-        kind: "bfly", el,
-        bx: 18 + Math.random() * 55, by: 18 + Math.random() * 45,
-        ph: Math.random() * 6.28, sp: 0.45 + Math.random() * 0.4, amp: 9 + Math.random() * 9,
+    const attachTap = (el, c) => {
+      let sx = 0, sy = 0, st = 0;
+      el.addEventListener("pointerdown", e => {
+        sx = e.clientX; sy = e.clientY; st = Date.now();
+        e.preventDefault();
       });
-    }
-    const nBugs = P.creatures.bugs != null ? P.creatures.bugs : (P.creatures.bug ? 1 : 0);
-    for (let i = 0; i < nBugs; i++) {
-      const el = mk(P.fx.bug, 7, 290);
-      S.creatures.push({
-        kind: "bug", el,
-        bx: 12 + Math.random() * 65, by: 100 + Math.random() * 36,
-        ph: Math.random() * 6.28, sp: 0.8 + Math.random() * 0.5,
+      el.addEventListener("pointerup", e => {
+        const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
+        if (moved < 16 && Date.now() - st < 600) { e._kinokoHandled = true; tapRoamer(c); }
       });
-    }
-    const bel = mk(P.fx.bird, 13, 310);
-    bel.style.display = "none";
-    S.creatures.push({
-      kind: "bird", el: bel, active: false,
-      next: performance.now() + 3500 + Math.random() * 5000, x: 0, y: 10, dir: 1,
+      el.addEventListener("contextmenu", e => e.preventDefault());
+    };
+    S.gen.roamers.forEach(r => {
+      const def = typeById[r.type];
+      if (r.kind === "bfly") {
+        const el = mk(P.fx.butterfly, 11, 300);
+        el.classList.add("bfly");
+        const c = { kind: "bfly", type: r.type, img: def.img, el, gone: false,
+          bx: 18 + Math.random() * 55, by: 18 + Math.random() * 45,
+          ph: Math.random() * 6.28, sp: 0.45 + Math.random() * 0.4, amp: 9 + Math.random() * 9 };
+        attachTap(el, c); S.creatures.push(c);
+      } else if (r.kind === "bug") {
+        const el = mk(P.fx.bug, 8, 290);
+        const c = { kind: "bug", type: r.type, img: def.img, el, gone: false,
+          bx: 12 + Math.random() * 65, by: 100 + Math.random() * 36,
+          ph: Math.random() * 6.28, sp: 0.8 + Math.random() * 0.5 };
+        attachTap(el, c); S.creatures.push(c);
+      } else if (r.kind === "bird") {
+        const el = mk(P.fx.bird, 13, 310);
+        el.style.display = "none";
+        const c = { kind: "bird", type: r.type, img: def.img, el, gone: false, active: false,
+          next: performance.now() + 3500 + Math.random() * 5000, x: 0, y: 10, dir: 1 };
+        attachTap(el, c); S.creatures.push(c);
+      }
     });
+  }
+
+  function tapRoamer(c) {
+    if (!c || c.gone || !S || S.over || S.cleared || inputGuarded()) return;
+    if (c.kind === "bird" && !c.active) return;
+    c.gone = true;
+    const qi = S.active.findIndex(q => q.type === c.type);
+    if (qi >= 0) {
+      const r1 = c.el.getBoundingClientRect();
+      const fr = field.getBoundingClientRect();
+      sparkleAt((r1.left + r1.width / 2 - fr.left) / Math.max(fr.width, 1) * P.fieldW,
+                (r1.top + r1.height / 2 - fr.top) / Math.max(fr.height, 1) * P.fieldH);
+      seCollect(comboHit());
+      c.el.remove();
+      harvest(c.type, r1, c.img);
+    } else {
+      storeToTray(c.type, c.img, c.el);
+      c.el.remove();
+    }
   }
 
   function updateCreatures(ts, dt) {
     if (!S || !S.creatures) return;
     const t = ts / 1000;
     for (const c of S.creatures) {
+      if (c.gone) continue;
       if (c.kind === "bfly") {
         const ph = t * c.sp + c.ph;
         c.el.style.left = (c.bx + Math.sin(ph * 0.7) * c.amp) + "%";
@@ -3435,6 +3597,9 @@ if (typeof document !== "undefined") {
     S.flowItems.forEach(it => { if (!it.gone && !it.sunk && isT(it.type)) dyn.push(it.el); });
     if (S.carryItem && isT(S.carryItem.type)) dyn.push(S.carryItem.el);
     (S.pondTurtles || []).forEach(t => { if (t.has && !t.sunk && isT(t.type)) dyn.push(t.el); });
+    (S.creatures || []).forEach(c => {
+      if (!c.gone && isT(c.type) && (c.kind !== "bird" || c.active)) dyn.push(c.el);
+    });
     if (dyn.length) { glowEl(dyn[0]); return; }
     // 3) 陸のお題が全部隠れている場合は、隠している一番上の遮蔽者（物 or キノコ）を光らせる
     if (landTargets.length) {
@@ -3459,7 +3624,11 @@ if (typeof document !== "undefined") {
       return;
     }
     if ((S.pondTurtles || []).some(t => t.has && isT(t.type))) {
-      showBubble("カメが うかんでくるのを まってね", 3000);
+      showBubble("うかんでくるのを まってね", 3000);
+      return;
+    }
+    if ((S.creatures || []).some(c => !c.gone && c.kind === "bird" && isT(c.type))) {
+      showBubble("ことりが とんでくるよ。そらを 見ててね", 3000);
     }
   }
 
@@ -3541,7 +3710,7 @@ if (typeof document !== "undefined") {
     { img: "assets/m_murasaki_star.png", title: "お題を 見つけよう",
       text: "上のカードに 出ている 子を、書いてある 数だけ 見つけてね。キノコだけじゃなく、ちょうちょや カメも お題に なるよ。" },
     { img: "assets/fx_butterfly.png", title: "タップで つかまえる",
-      text: "見つけたら タップ！お題と ちがう子を タップすると、下の トレイに しまわれるよ。" },
+      text: "見つけたら タップ！とんでいる ちょうちょや ことりも つかまえられるよ。お題と ちがう子は 下の トレイに しまわれるよ。" },
     { img: "assets/m_aka_bigdots.png", title: "トレイは 6枠",
       text: "トレイが いっぱいに なると ゲームオーバー。お題が 進むと、トレイの子は 自動で 出ていくよ。" },
     { img: "assets/obj_tree.png", title: "かくれた子も いるよ",
@@ -3586,9 +3755,47 @@ if (typeof document !== "undefined") {
     if (btn) btn.addEventListener("click", openTutorial);
   }
 
+  /* --- オープニング（タイトル）画面 --- */
+  function showOpening() {
+    const ov = document.getElementById("opening-overlay");
+    if (!ov || !(P.opening && P.opening.enabled)) return false;
+    const title = document.getElementById("opening-title");
+    if (title && P.opening.title) title.textContent = P.opening.title;
+    const sub = document.getElementById("opening-subtitle");
+    if (sub && P.opening.subtitle) sub.textContent = P.opening.subtitle;
+    const start = document.getElementById("opening-start");
+    const first = document.getElementById("opening-first");
+    const prog = document.getElementById("opening-progress");
+    const contStage = Math.min(unlocked, STAGE_COUNT);
+    if (start) start.textContent = unlocked > 1 ? "▶ つづきから（ステージ " + contStage + "）" : "▶ はじめる";
+    if (first) first.style.display = unlocked > 1 ? "block" : "none";
+    if (prog) prog.textContent = unlocked > 1
+      ? "ステージ " + contStage + " まで すすんでいるよ"
+      : "全 " + STAGE_COUNT + " ステージ";
+    ov.classList.remove("hidden");
+    return true;
+  }
+  function closeOpening(startIdx) {
+    const ov = document.getElementById("opening-overlay");
+    if (ov) ov.classList.add("hidden");
+    inputGuardUntil = Date.now() + 400;
+    attempt = 0;
+    loadStage(startIdx);
+    if (!tutorialSeen()) openTutorial();
+  }
+  {
+    const start = document.getElementById("opening-start");
+    if (start) start.addEventListener("click", () =>
+      closeOpening(unlocked > 1 ? Math.min(unlocked, STAGE_COUNT) - 1 : 0));
+    const first = document.getElementById("opening-first");
+    if (first) first.addEventListener("click", () => closeOpening(0));
+    const tut = document.getElementById("opening-tutorial");
+    if (tut) tut.addEventListener("click", openTutorial);
+  }
+
   document.getElementById("build-label").textContent = P.buildId || "";
   loadStage(0);
-  if (!tutorialSeen()) openTutorial();
+  if (!showOpening() && !tutorialSeen()) openTutorial();
   fitField();
   setTimeout(fitField, 120);
 }
