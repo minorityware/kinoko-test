@@ -55,6 +55,12 @@
   .quest-card.quest-ad .ad-ico { font-size:26px; line-height:1; }
   .quest-card.quest-ad .ad-txt { font-size:12px; font-weight:800; line-height:1.25; text-align:center; }
   .quest-card.quest-ad:active { transform:scale(.95); }
+  /* 次のお題がない間も枠だけ残す空枠（枠数はステージクリアまで維持） */
+  .quest-card.quest-empty {
+    background:rgba(255,255,255,.45); border-style:dashed; border-color:#c9b18a;
+    box-shadow:none; animation:none; color:#b39b6d; font-size:20px; font-weight:800;
+    justify-content:center;
+  }
   /* たからもの（コレクションキャラ）: 条件達成で出現し、光って浮かぶ */
   .treasure {
     position:absolute; z-index:900; cursor:pointer;
@@ -329,12 +335,13 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213i",
+  "buildId": "TEST 2026-1213j",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
     "capacity": 6,
-    "adBonus": 3
+    "adBonus": 3,
+    "maxCapacity": 9
   },
   "placement": {
     "clusterRate": 0.4,
@@ -409,7 +416,7 @@
     "interstitialSeconds": 3,
     "rewardedSeconds": 3,
     "questUnlock": true,
-    "questAdMaxActive": 5
+    "questMaxSlots": 3
   },
   "tutorial": {
     "enabled": true
@@ -2372,7 +2379,8 @@ const GameCore = (() => {
         "たからものの ヒミツ: よるの 目が カギだよ",
         "たからものの ヒミツ: くらい ところで 光る目を 月明かりで…",
         "たからものの ヒミツ: 目が 光っている どうぶつに 月明かりを 当ててね"] });
-    if (gen.quests.length > gen.slots)
+    /* お題枠が最大3つに達しているステージでは広告解放できないので条件に入れない */
+    if (gen.quests.length > gen.slots && gen.slots < ((P.ads && P.ads.questMaxSlots) || 3))
       pool.push({ kind: "adQuest", hints: [
         "たからものの ヒミツ: お題の 右がわにも ヒミツが あるよ",
         "たからものの ヒミツ: 広告で お題を 解放すると…",
@@ -3163,6 +3171,14 @@ const GameCore = (() => {
   function validateStage(P, gen) {
     const errors = [];
     const sp = P.stageParams[gen.stageIdx];
+    /* お題の枠は最大3つまで（初期枠も広告解放後も超えない）。
+       トレイは基本＋広告解放でも最大9つまで */
+    const questMaxSlots = (P.ads && P.ads.questMaxSlots) || 3;
+    if (gen.slots > questMaxSlots)
+      errors.push("quest slots " + gen.slots + " > max " + questMaxSlots);
+    const trayMax = P.tray.maxCapacity != null ? P.tray.maxCapacity : 9;
+    if (P.tray.capacity > trayMax || P.tray.capacity + P.tray.adBonus > trayMax)
+      errors.push("tray capacity " + P.tray.capacity + "+" + P.tray.adBonus + " > max " + trayMax);
     const APP = appearanceOf(P);
     const minWU = minWUnits(P);
     const DISC = discoveryOf(P);
@@ -3342,7 +3358,9 @@ const GameCore = (() => {
         if (c.kind === "roamer" && !(gen.roamers || []).length) errors.push("treasure roamer without roamers");
         if (c.kind === "halfHide" && !mush.some(m => m.halfHiddenBy)) errors.push("treasure halfHide absent");
         if (c.kind === "stackDig" && !mush.some(m => m.coveredBy != null)) errors.push("treasure stackDig absent");
-        if (c.kind === "adQuest" && !(gen.quests.length > gen.slots)) errors.push("treasure adQuest without queue");
+        if (c.kind === "adQuest" && !(gen.quests.length > gen.slots &&
+            gen.slots < ((P.ads && P.ads.questMaxSlots) || 3)))
+          errors.push("treasure adQuest without queue or slots full");
       }
       const d = difficultyOf(P, gen.stageIdx);
       if (!gen.difficulty || gen.difficulty.level !== d.level || gen.difficulty.label !== d.label)
@@ -3664,6 +3682,15 @@ if (typeof document !== "undefined") {
   window.addEventListener("resize", fitField);
   window.addEventListener("orientationchange", () => setTimeout(fitField, 60));
 
+  /* お題の枠は最大3つまで。枠数はステージクリアまで維持し、
+     お題をそろえたら次のお題がその枠に入る（ステージが変わると初期枠数に戻る） */
+  function questMaxSlots() { return (P.ads && P.ads.questMaxSlots) || 3; }
+  /* トレイは最大9つまで（基本6＋広告解放3） */
+  function trayMaxCap() {
+    const max = P.tray.maxCapacity != null ? P.tray.maxCapacity : 9;
+    return Math.min(P.tray.capacity + P.tray.adBonus, max);
+  }
+
   function loadStage(idx) {
     stageIdx = idx;
     const sp = P.stageParams[idx];
@@ -3676,6 +3703,7 @@ if (typeof document !== "undefined") {
       objects: gen.objects.map((o, i) => ({ ...o, idx: i })),
       questQueue: gen.quests.map(q => ({ ...q, total: q.count })),
       active: [],
+      questSlots: Math.min(gen.slots, questMaxSlots()), // 現在の枠数（広告解放で増え、クリアまで維持）
       remaining: gen.quests.reduce((a, q) => a + q.count, 0),
       tray: [],
       trayCap: P.tray.capacity,
@@ -3705,7 +3733,7 @@ if (typeof document !== "undefined") {
       const fMax = D.birdCarryFirstDelayMax != null ? D.birdCarryFirstDelayMax : 9000;
       S.nextCarry = performance.now() + fMin + Math.random() * (fMax - fMin);
     }
-    while (S.active.length < gen.slots && S.questQueue.length) S.active.push(S.questQueue.shift());
+    while (S.active.length < S.questSlots && S.questQueue.length) S.active.push(S.questQueue.shift());
     S.mushrooms.forEach(m => { m.wasBlocked = isBlocked(m); });
     field.style.background = 'url("' + P.worlds[world].bg + '") center/cover no-repeat';
     stageLabel.textContent = ((P.worlds[world] && P.worlds[world].name) || "") +
@@ -3755,10 +3783,17 @@ if (typeof document !== "undefined") {
       card.appendChild(img); card.appendChild(name); card.appendChild(cnt);
       questsEl.appendChild(card);
     });
-    /* お題の右に広告箱: タップで広告→次のお題が1つ解放される。
+    /* 次のお題がもうない間も、枠だけはステージクリアまで残す */
+    for (let i = S.active.length; i < S.questSlots; i++) {
+      const empty = document.createElement("div");
+      empty.className = "quest-card quest-empty";
+      empty.textContent = "✓";
+      questsEl.appendChild(empty);
+    }
+    /* お題の右に広告箱: タップで広告→枠が1つ増えて次のお題が解放される（最大3枠）。
+       枠が3つ埋まっている間は広告箱を出さない。
        解放前のお題は盤面にあっても収穫対象にならず、トレイ行きになる（通常ルール） */
-    const maxActive = (P.ads && P.ads.questAdMaxActive) || 5;
-    if (S.questQueue.length && S.active.length < maxActive && !(P.ads && P.ads.questUnlock === false)) {
+    if (S.questQueue.length && S.questSlots < questMaxSlots() && !(P.ads && P.ads.questUnlock === false)) {
       const ad = document.createElement("div");
       ad.className = "quest-card quest-ad"; ad.id = "quest-ad";
       ad.title = "動画で解放";
@@ -3771,8 +3806,10 @@ if (typeof document !== "undefined") {
   }
   function unlockQuestByAd() {
     if (!S || !S.questQueue.length || S.over || S.cleared) return;
+    if (S.questSlots >= questMaxSlots()) return; // お題の枠は最大3つまで
     showAdMock(() => {
-      if (!S.questQueue.length) return;
+      if (!S.questQueue.length || S.questSlots >= questMaxSlots()) return;
+      S.questSlots++; // 増えた枠はステージクリアまで維持される
       const q = S.questQueue.shift();
       S.active.push(q);
       renderQuests();
@@ -3796,7 +3833,7 @@ if (typeof document !== "undefined") {
       }
       trayEl.appendChild(slot);
     }
-    const locked = Math.max(0, P.tray.capacity + P.tray.adBonus - S.trayCap);
+    const locked = Math.max(0, trayMaxCap() - S.trayCap);
     for (let i = 0; i < locked; i++) {
       const slot = document.createElement("div");
       slot.className = "tray-slot ad-locked";
@@ -3808,9 +3845,9 @@ if (typeof document !== "undefined") {
   }
   /* トレイの広告枠は、タップした場所の枠が1つだけ解放される */
   function unlockTrayByAd() {
-    if (!S || S.trayCap >= P.tray.capacity + P.tray.adBonus) return;
+    if (!S || S.trayCap >= trayMaxCap()) return; // トレイは最大9つまで
     showAdMock(() => {
-      S.trayCap += 1;
+      S.trayCap = Math.min(S.trayCap + 1, trayMaxCap());
       if (S.over && S.tray.length < S.trayCap) {
         S.over = false;
         document.getElementById("over-overlay").classList.add("hidden");
@@ -4070,7 +4107,8 @@ if (typeof document !== "undefined") {
       }
       if (S.active.some(q => q.count <= 0)) {
         S.active = S.active.filter(q => q.count > 0);
-        while (S.active.length < S.gen.slots && S.questQueue.length)
+        /* そろったお題の枠には次のお題が入り、枠数はクリアまで減らない */
+        while (S.active.length < S.questSlots && S.questQueue.length)
           S.active.push(S.questQueue.shift());
         again = true;
       }
@@ -5208,21 +5246,18 @@ if (typeof document !== "undefined") {
   function showGameOver() {
     if (!S || S.cleared) return;
     seOver();
+    const canGrow = S.trayCap < trayMaxCap(); // トレイは最大9つまで
     document.getElementById("over-text").textContent =
       "ほかんトレイ（" + S.trayCap + "こ）が いっぱいに なってしまった！" +
-      "広告を見ると 枠が 1こ ふえて つづけられます。";
+      (canGrow ? "広告を見ると 枠が 1こ ふえて つづけられます。"
+               : "トレイは " + trayMaxCap() + "こが さいだいだよ。");
+    document.getElementById("over-continue").classList.toggle("hidden", !canGrow);
     overOverlay.classList.remove("hidden");
   }
   document.getElementById("over-continue").addEventListener("click", () => {
     overOverlay.classList.add("hidden");
-    if (S.trayCap < P.tray.capacity + P.tray.adBonus) { unlockTrayByAd(); return; }
-    showAdMock(() => {
-      S.trayCap += 1;
-      S.over = false;
-      renderTray();
-      treasureEvent("trayAd");
-      showBubble("トレイが " + S.trayCap + "こに ふえたよ！", 2500);
-    });
+    if (S.trayCap < trayMaxCap()) { unlockTrayByAd(); return; }
+    /* 最大9枠に達していたら、これ以上は増やせない */
   });
   document.getElementById("over-retry").addEventListener("click", () => {
     overOverlay.classList.add("hidden");
