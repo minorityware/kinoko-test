@@ -29,17 +29,22 @@
     background:#fff; font-size:15px; color:#5b4226; cursor:pointer;
   }
   .nav-btn:disabled { opacity:.3; }
-  #quests { display:flex; gap:8px; min-height:64px; align-items:stretch; }
+  /* お題は箱型カード: 上にキャラ、下に名前と「集めた数/必要数」カウンタ */
+  #quests { display:flex; gap:8px; min-height:86px; align-items:stretch; }
   .quest-card {
-    flex:1; max-width:32%; background:#fff; border:3px solid #e0a83e; border-radius:14px;
-    display:flex; align-items:center; justify-content:center; gap:2px; padding:4px;
-    box-shadow:0 2px 0 rgba(0,0,0,.12); position:relative;
+    flex:1; max-width:32%; background:linear-gradient(#ffffff,#fff3da); border:3px solid #b98a4a; border-radius:12px;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:1px; padding:3px 4px 5px;
+    box-shadow:inset 0 -8px 0 rgba(185,138,74,.16), 0 2px 0 rgba(0,0,0,.12); position:relative;
     animation:card-in .35s ease;
   }
-  .quest-card img { height:48px; max-width:52px; object-fit:contain; pointer-events:none; }
+  .quest-card img { height:42px; max-width:56px; object-fit:contain; pointer-events:none; }
+  .quest-card .qname {
+    font-size:13px; font-weight:800; color:#5b4226; line-height:1.15; white-space:nowrap;
+    max-width:100%; overflow:hidden; text-overflow:ellipsis;
+  }
   .quest-card .cnt {
-    font-size:20px; font-weight:800; color:#c2543a; background:#ffefd6;
-    border-radius:10px; padding:1px 7px; min-width:34px; text-align:center;
+    font-size:17px; font-weight:800; color:#0d5c63; background:#a8e6e0;
+    border:2px solid #5fb8b0; border-radius:8px; padding:0 10px; min-width:52px; text-align:center; line-height:1.35;
   }
   .quest-card .cnt.pop { animation:pop .3s ease; }
   .quest-card.done { animation:card-done .45s ease forwards; border-color:#7bc47f; background:#eaffea; }
@@ -168,6 +173,7 @@
     background:#ffe98a;
     box-shadow:0 0 8px 3px rgba(255,220,110,.95), 0 0 18px 7px rgba(255,200,80,.45);
   }
+  .eye-glow.lit { display:none; } /* 月明かりが当たったら目の光は消えて姿が見える */
   .eye-glow::before { left:0; }
   .eye-glow::after { left:100%; }
   @keyframes eye-blink {
@@ -204,18 +210,29 @@
   .tray-slot.filled { border-style:solid; border-color:#8a6b42; background:#fff; }
   .tray-slot img { width:88%; height:88%; object-fit:contain; pointer-events:none; }
   .tray-slot.popin img { animation:pop .3s ease; }
+  /* 広告で解放できる追加スロット: 黒地＋動画アイコンで常時表示 */
+  .tray-slot.ad-locked {
+    border:2.5px solid #222; background:#2b2b2b; color:#fff; cursor:pointer;
+    font-size:15px; line-height:1;
+  }
+  .tray-slot.ad-locked:active { transform:scale(.94); }
   #remain { font-size:13px; font-weight:700; color:#5b4226; white-space:nowrap; }
   /* 右下の Netlify バッジ（約70px四方）にボタンが重ならないよう余白を確保 */
   #btn-row { display:flex; gap:8px; align-items:center; }
   #hint-btn {
-    flex:1; height:46px; border-radius:23px; border:2px solid #b97f16;
+    flex:1; min-width:64px; height:46px; border-radius:23px; border:2px solid #b97f16;
     background:linear-gradient(#ffd94d,#ffb52e); font-size:17px; font-weight:800; color:#6b4a00;
     cursor:pointer; box-shadow:0 3px 0 #b97f16;
   }
   #hint-btn:active { transform:translateY(2px); box-shadow:none; }
+  .audio-btn {
+    height:46px; padding:0 7px; border-radius:23px; border:2px solid #8a6b42;
+    background:#fff; font-size:12px; font-weight:700; color:#5b4226; cursor:pointer; white-space:nowrap;
+  }
+  .audio-btn.off { opacity:.45; text-decoration:line-through; }
   #restart-btn {
-    height:46px; padding:0 14px; border-radius:23px; border:2px solid #8a6b42;
-    background:#fff; font-size:14px; font-weight:700; color:#5b4226; cursor:pointer;
+    height:46px; padding:0 10px; border-radius:23px; border:2px solid #8a6b42;
+    background:#fff; font-size:13px; font-weight:700; color:#5b4226; cursor:pointer; white-space:nowrap;
   }
   .overlay {
     position:fixed; inset:0; background:rgba(30,40,20,.55); z-index:1000;
@@ -280,12 +297,26 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213g",
+  "buildId": "TEST 2026-1213h",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
     "capacity": 6,
     "adBonus": 3
+  },
+  "placement": {
+    "clusterRate": 0.4,
+    "objectSpacing": 0.34,
+    "maxIncidentalCover": 0.65
+  },
+  "audio": {
+    "bgmVolume": 0.05,
+    "seVolume": 1.0,
+    "bgm": {
+      "tempo": 72,
+      "chords": [[261.63, 329.63, 392.0], [220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 246.94, 293.66]],
+      "melody": [523.25, 0, 659.25, 587.33, 523.25, 0, 440.0, 0, 349.23, 0, 440.0, 523.25, 587.33, 0, 493.88, 0]
+    }
   },
   "test": {
     "unlockAllStages": true
@@ -1411,6 +1442,8 @@
     </div>
     <div id="btn-row">
       <button id="hint-btn">💡 ヒント</button>
+      <button class="audio-btn" id="bgm-btn" aria-label="BGMのオンオフ">🎵 BGM</button>
+      <button class="audio-btn" id="se-btn" aria-label="操作音のオンオフ">🔊 おと</button>
       <button id="restart-btn">↺ やりなおす</button>
     </div>
     <div id="build-label"></div>
@@ -1925,7 +1958,7 @@ const GameCore = (() => {
         }
         ok = objects.every(o => {
           const dx = (o.x + o.w / 2) - (x + w / 2), dy = (o.y + o.h / 2) - (y + h / 2);
-          return Math.hypot(dx, dy) > (o.w + w) * 0.42;
+          return Math.hypot(dx, dy) > (o.w + w) * ((P.placement && P.placement.objectSpacing) || 0.42);
         }) && !objOnWater(P, world, x, y, w, def.aspect);
       }
       if (world === "river" && objOnWater(P, world, x, y, w, def.aspect)) {
@@ -2118,19 +2151,53 @@ const GameCore = (() => {
         const tilt = (rnd() * 2 - 1) * APP.tiltMaxDeg;
         let best = null;
         const isAnimal = !!def.animal;
+        /* 密に重ねて置く感じ（参考ゲーム風）: 半分ほどは既に置いたキャラの
+           すぐそば（少し重なる位置）に寄せて置く。ただし相手も自分も
+           覆われすぎない範囲（maxIncidentalCover）に制限し、詰みを作らない */
+        const PLACE = P.placement || {};
+        const maxCover = PLACE.maxIncidentalCover != null ? PLACE.maxIncidentalCover : 0.65;
+        const anchors = mushrooms.filter(m2 => !m2.hiddenBy);
+        const cluster = anchors.length > 2 && rnd() < (PLACE.clusterRate != null ? PLACE.clusterRate : 0.5);
+        const anchor = cluster ? anchors[Math.floor(rnd() * anchors.length)] : null;
         for (let t = 0; t < (isAnimal ? 55 : 40); t++) {
-          // 後半の試行ほどセル内を広く探す（固定物に覆われたセルでも逃げ場を作る）
-          const spread = (0.35 + sp.overlap * 1.6) * (t < 14 ? 1 : 2.2);
-          const jx = (rnd() - 0.5) * cellW * spread;
-          const jy = (rnd() - 0.5) * cellH * spread;
-          const x = Math.min(Math.max(cell.cx * cellW + (cellW - w) / 2 + jx, 0), W - w);
-          const y = Math.min(Math.max(cell.cy * cellH + (cellH - h) / 2 + jy, 0), H - h);
+          let x, y;
+          if (anchor && t < 26) {
+            const ang = rnd() * Math.PI * 2;
+            const dist = (0.42 + rnd() * 0.42) * Math.max(w, anchor.w);
+            x = Math.min(Math.max(anchor.x + anchor.w / 2 + Math.cos(ang) * dist - w / 2, 0), W - w);
+            y = Math.min(Math.max(anchor.y + anchor.h / 2 + Math.sin(ang) * dist * 0.8 - h / 2, 0), H - h);
+          } else {
+            // 後半の試行ほどセル内を広く探す（固定物に覆われたセルでも逃げ場を作る）
+            const spread = (0.35 + sp.overlap * 1.6) * (t < 14 ? 1 : 2.2);
+            const jx = (rnd() - 0.5) * cellW * spread;
+            const jy = (rnd() - 0.5) * cellH * spread;
+            x = Math.min(Math.max(cell.cx * cellW + (cellW - w) / 2 + jx, 0), W - w);
+            y = Math.min(Math.max(cell.cy * cellH + (cellH - h) / 2 + jy, 0), H - h);
+          }
           // 全遮蔽物の合算被覆で評価する。特に「どかす／縮める後も固定物に覆われる」
           // 配置（クリア不能の原因）を強く避け、初期の見え方も加味する
           const cand = { x, y, w, aspect: def.aspect };
           const tapInit = tappableFrac(P, objects, cand, "initial");
           const tapRev = tappableFrac(P, objects, cand, "revealed");
           let worst = (1 - tapRev) + 0.5 * (1 - tapInit);
+          // 既存キャラとの重なり: 密な感じを少し好むが、覆われすぎは禁止
+          {
+            const cr = rectOf(x, y, w, def.aspect);
+            let coverMe = 0, coverOther = 0, overlapSum = 0;
+            for (const m2 of mushrooms) {
+              if (m2.hiddenBy) continue;
+              if (m2.x > cr.x + cr.w || m2.x + m2.w < cr.x || m2.y > cr.y + cr.h || m2.y + m2.h < cr.y) continue;
+              const ov = overlapRatio(cr, rectOf(m2.x, m2.y, m2.w, m2.aspect));
+              if (ov <= 0) continue;
+              overlapSum += ov;
+              const m2z = m2.z != null ? m2.z : 10 + Math.floor(m2.y);
+              const myZ = 10 + Math.floor(y);
+              if (m2z > myZ) coverMe = Math.max(coverMe, ov);
+              else coverOther = Math.max(coverOther, overlapRatio(rectOf(m2.x, m2.y, m2.w, m2.aspect), cr));
+            }
+            if (coverMe > maxCover || coverOther > maxCover) worst += 2;
+            else worst -= Math.min(isAnimal ? 0.08 : 0.22, overlapSum * 0.35);
+          }
           if (world === "river") {
             // 川の流れの帯の中には置かない（川辺に生えている見え方にする）
             const ccx = x + w / 2, ccy = y + h / 2;
@@ -2584,6 +2651,28 @@ const GameCore = (() => {
         if (m.halfHiddenBy) errors.push("both half-hidden and stacked mush=" + i);
       }
     });
+    /* 偶然の重なりで前面キャラにほぼ全面覆われる配置は禁止
+       （スタックの正規チェーン以外。見えている部分がなければ取り除く順序が分からず詰む） */
+    {
+      const maxCover = (P.placement && P.placement.maxIncidentalCover != null)
+        ? P.placement.maxIncidentalCover : 0.65;
+      mush.forEach((m, i) => {
+        if (m.hiddenBy) return;
+        const chain = new Set();
+        let cur = i;
+        while (mush[cur] && mush[cur].coveredBy != null) { cur = mush[cur].coveredBy; chain.add(cur); }
+        mush.forEach((o, j) => {
+          if (j === i || o.hiddenBy || chain.has(j)) return;
+          const oz = o.z != null ? o.z : 10 + Math.floor(o.y);
+          const mz = m.z != null ? m.z : 10 + Math.floor(m.y);
+          if (oz <= mz) return;
+          if (o.x > m.x + m.w || o.x + o.w < m.x || o.y > m.y + m.h || o.y + o.h < m.y) return;
+          const cov = overlapRatio(rectOf(m.x, m.y, m.w, m.aspect), rectOf(o.x, o.y, o.w, o.aspect));
+          if (cov > Math.max(maxCover, 0.85))
+            errors.push("incidentally covered mush=" + i + " by=" + j + " cov=" + cov.toFixed(2));
+        });
+      });
+    }
     // スタックの循環・段数
     const maxChain = (sp.stackDepth || 2) - 1;
     mush.forEach((m, i) => {
@@ -2656,16 +2745,74 @@ if (typeof document !== "undefined") {
   let unlocked = Math.min(STAGE_COUNT, Math.max(1, parseInt(localStorage.getItem(SAVE_KEY) || "1", 10)));
   let S = null; // 現在のステージ状態
 
-  /* --- 簡易SE (WebAudio) --- */
+  /* --- 音: 操作音(SE)とBGMを別々にON/OFFできる（状態は保存） --- */
+  const AUDIO_KEY = "kinoko_audio_v1";
+  const audioState = (() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(AUDIO_KEY) || "{}");
+      return { bgm: v.bgm !== false, se: v.se !== false };
+    } catch (e) { return { bgm: true, se: true }; }
+  })();
+  function saveAudioState() {
+    try { localStorage.setItem(AUDIO_KEY, JSON.stringify(audioState)); } catch (e) {}
+  }
   let AC = null;
-  function beep(freq, t0, dur, type = "sine", vol = 0.12) {
+  function tone(freq, t0, dur, type, vol) {
     if (!AC) return;
     const o = AC.createOscillator(), g = AC.createGain();
-    o.type = type; o.frequency.value = freq;
+    o.type = type || "sine"; o.frequency.value = freq;
     g.gain.setValueAtTime(vol, AC.currentTime + t0);
     g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + t0 + dur);
     o.connect(g).connect(AC.destination);
     o.start(AC.currentTime + t0); o.stop(AC.currentTime + t0 + dur);
+  }
+  function beep(freq, t0, dur, type = "sine", vol = 0.12) {
+    if (!audioState.se) return;
+    const sv = (P.audio && P.audio.seVolume != null) ? P.audio.seVolume : 1;
+    tone(freq, t0, dur, type, vol * sv);
+  }
+  /* のんびりBGM: WebAudio生成のゆったりしたループ（和音のうねり＋ペンタトニックの旋律） */
+  let bgmTimer = null, bgmStep = 0;
+  function startBgm() {
+    if (!AC || !audioState.bgm || bgmTimer) return;
+    const B = (P.audio && P.audio.bgm) || {};
+    const chords = B.chords && B.chords.length ? B.chords : [[261.63, 329.63, 392.0]];
+    const melody = B.melody && B.melody.length ? B.melody : [523.25, 0, 659.25, 0];
+    const beat = 60 / (B.tempo || 72); // 1拍の秒数
+    const vol = (P.audio && P.audio.bgmVolume != null) ? P.audio.bgmVolume : 0.05;
+    const playStep = () => {
+      if (!AC || !audioState.bgm) return;
+      const bar = Math.floor(bgmStep / 4) % chords.length;
+      if (bgmStep % 4 === 0)
+        chords[bar].forEach(f => tone(f, 0, beat * 4.2, "triangle", vol * 0.55));
+      const note = melody[bgmStep % melody.length];
+      if (note) tone(note, 0, beat * 1.7, "sine", vol);
+      bgmStep++;
+    };
+    playStep();
+    bgmTimer = setInterval(playStep, beat * 1000);
+  }
+  function stopBgm() {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  }
+  function renderAudioButtons() {
+    const bb = document.getElementById("bgm-btn");
+    const sb = document.getElementById("se-btn");
+    if (bb) { bb.classList.toggle("off", !audioState.bgm); bb.setAttribute && bb.setAttribute("aria-pressed", String(audioState.bgm)); }
+    if (sb) { sb.classList.toggle("off", !audioState.se); sb.setAttribute && sb.setAttribute("aria-pressed", String(audioState.se)); }
+  }
+  {
+    const bb = document.getElementById("bgm-btn");
+    const sb = document.getElementById("se-btn");
+    if (bb) bb.addEventListener("click", () => {
+      audioState.bgm = !audioState.bgm; saveAudioState(); renderAudioButtons();
+      if (audioState.bgm) startBgm(); else stopBgm();
+    });
+    if (sb) sb.addEventListener("click", () => {
+      audioState.se = !audioState.se; saveAudioState(); renderAudioButtons();
+      if (audioState.se) beep(880, 0, 0.1);
+    });
+    renderAudioButtons();
   }
   /* コンボ: ミスせず連続で見つけると発見音が段階的に高くなる（ペンタトニック上昇） */
   function comboMul(step) {
@@ -2689,6 +2836,7 @@ if (typeof document !== "undefined") {
   document.addEventListener("pointerdown", () => {
     if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
     if (AC && AC.state === "suspended") AC.resume();
+    startBgm(); // 最初のタップでBGM開始（ブラウザの自動再生制限のため）
   }, { passive: true });
 
   /* 説明テキストはモーダル: 表示中は盾が全タップを受け、閉じる操作だけ有効。
@@ -2757,7 +2905,7 @@ if (typeof document !== "undefined") {
       gen, world,
       mushrooms: gen.mushrooms.map((m, i) => ({ ...m, idx: i, collected: false, wasBlocked: false })),
       objects: gen.objects.map((o, i) => ({ ...o, idx: i })),
-      questQueue: gen.quests.map(q => ({ ...q })),
+      questQueue: gen.quests.map(q => ({ ...q, total: q.count })),
       active: [],
       remaining: gen.quests.reduce((a, q) => a + q.count, 0),
       tray: [],
@@ -2814,6 +2962,11 @@ if (typeof document !== "undefined") {
     else hideBubble();
   }
 
+  /* お題カードは箱型: キャラ＋名前＋「集めた数/必要数」カウンタ */
+  function questCounterText(q) {
+    const total = q.total != null ? q.total : q.count;
+    return (total - q.count) + "/" + total;
+  }
   function renderQuests() {
     questsEl.innerHTML = "";
     S.active.forEach((q, i) => {
@@ -2821,13 +2974,17 @@ if (typeof document !== "undefined") {
       card.className = "quest-card"; card.id = "quest-" + i;
       const img = document.createElement("img");
       img.src = typeById[q.type].img; img.alt = typeById[q.type].name;
+      const name = document.createElement("div");
+      name.className = "qname"; name.textContent = typeById[q.type].name;
       const cnt = document.createElement("div");
-      cnt.className = "cnt"; cnt.textContent = "×" + q.count;
-      card.appendChild(img); card.appendChild(cnt);
+      cnt.className = "cnt"; cnt.textContent = questCounterText(q);
+      card.appendChild(img); card.appendChild(name); card.appendChild(cnt);
       questsEl.appendChild(card);
     });
   }
 
+  /* 保管トレイ: 基本枠の横に、広告で解放できる追加枠を黒地＋動画アイコンで常時表示。
+     タップで広告ダミー→追加枠（+adBonus）が解放される */
   function renderTray() {
     trayEl.innerHTML = "";
     for (let i = 0; i < S.trayCap; i++) {
@@ -2840,6 +2997,27 @@ if (typeof document !== "undefined") {
       }
       trayEl.appendChild(slot);
     }
+    const locked = Math.max(0, P.tray.capacity + P.tray.adBonus - S.trayCap);
+    for (let i = 0; i < locked; i++) {
+      const slot = document.createElement("div");
+      slot.className = "tray-slot ad-locked";
+      slot.textContent = "▶";
+      slot.title = "動画で解放";
+      slot.addEventListener("click", unlockTrayByAd);
+      trayEl.appendChild(slot);
+    }
+  }
+  function unlockTrayByAd() {
+    if (!S || S.trayCap >= P.tray.capacity + P.tray.adBonus) return;
+    showAdMock(() => {
+      S.trayCap = P.tray.capacity + P.tray.adBonus;
+      if (S.over && S.tray.length < S.trayCap) {
+        S.over = false;
+        document.getElementById("over-overlay").classList.add("hidden");
+      }
+      renderTray();
+      showBubble("トレイが " + S.trayCap + "こに ふえたよ！", 2500);
+    }, null, "📺 広告（トレイ枠を解放）");
   }
 
   function elPos(el, x, y, w) {
@@ -2916,6 +3094,8 @@ if (typeof document !== "undefined") {
         eye.style.animationDelay = ((i * 0.37) % 3.4).toFixed(2) + "s";
         field.appendChild(eye);
         m.eyeEl = eye;
+        m.eyeCx = m.x + m.w / 2;
+        m.eyeCy = m.y + m.h * eyeY;
       });
       updateLantern();
     }
@@ -2954,6 +3134,14 @@ if (typeof document !== "undefined") {
       S.lanternEl.style.left = cxPct + "%";
       S.lanternEl.style.top = cyPct + "%";
     }
+    /* 目の光は暗闇の中だけ。月明かりが当たったら消えて姿が見える */
+    if (S.mushrooms) S.mushrooms.forEach(m => {
+      if (!m.eyeEl) return;
+      const lit = GameCore.lanternCovers(L, L.x, L.y,
+        m.eyeCx != null ? m.eyeCx : m.x + m.w / 2,
+        m.eyeCy != null ? m.eyeCy : m.y + m.h / 2);
+      m.eyeEl.classList.toggle("lit", lit);
+    });
   }
 
   function moveLanternTo(clientX, clientY) {
@@ -3108,7 +3296,7 @@ if (typeof document !== "undefined") {
       if (q.count > 0) {
         if (card) {
           const cnt = card.querySelector(".cnt");
-          cnt.textContent = "×" + q.count;
+          cnt.textContent = questCounterText(q);
           cnt.classList.remove("pop"); void cnt.offsetWidth; cnt.classList.add("pop");
         }
         settleQuests();
@@ -3201,21 +3389,50 @@ if (typeof document !== "undefined") {
   /* タップ位置で実際に見えている（アルファのある）キノコを前面順に選ぶ。
      手前のキノコ／物の透明な矩形部分が、見えている奥のキノコへのタップを
      奪わないようにするための解決。アルファ未取得時は従来通り前面の矩形を優先 */
+  /* エンティティ矩形内の点の画像アルファ（傾き・反転を考慮）。
+     傾いた絵の見えている部分と判定を一致させる */
+  function entityAlphaAt(img, flip, tiltDeg, x, y, w, h, fx, fy) {
+    let dx = fx - (x + w / 2), dy = fy - (y + h / 2);
+    if (tiltDeg) {
+      const a = -tiltDeg * Math.PI / 180;
+      const rx = dx * Math.cos(a) - dy * Math.sin(a);
+      const ry = dx * Math.sin(a) + dy * Math.cos(a);
+      dx = rx; dy = ry;
+    }
+    const u = dx / w + 0.5, v = dy / h + 0.5;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return 0;
+    return imageAlphaAt(img, flip ? 1 - u : u, v);
+  }
+  const OPAQUE_ALPHA = 0.05; // これ以上のアルファは「見えている絵」として厳密に優先する
+  /* タップ判定は最前面の不透明ピクセルを厳密に優先する。
+     キャラ・物を通して前面順に見て、最初に不透明ピクセルに当たったものが対象。
+     それが物なら下のキャラは取れない（上の物／キャラを取り除くのが先）。
+     透明部分だけタップスルーする。お題かどうかで優先度は変えない */
   function resolveMushroomTap(clientX, clientY, fallback) {
     if (!S) return fallback || null;
     const fr = field.getBoundingClientRect();
     if (!fr.width || !fr.height) return fallback || null;
     const fx = (clientX - fr.left) / fr.width * P.fieldW;
     const fy = (clientY - fr.top) / fr.height * P.fieldH;
-    const cands = S.mushrooms.filter(m =>
-      !m.collected && fx >= m.x && fx < m.x + m.w && fy >= m.y && fy < m.y + m.h &&
-      isLit(m.x + m.w / 2, m.y + m.h / 2));
-    cands.sort((a, b) =>
-      (parseInt((b.el && b.el.style.zIndex) || "0", 10) || 0) -
-      (parseInt((a.el && a.el.style.zIndex) || "0", 10) || 0));
-    for (const m of cands) {
-      const u = (fx - m.x) / m.w, v = (fy - m.y) / m.h;
-      if (imageAlphaAt(m.img, m.flip ? 1 - u : u, v) >= 0.12) return m;
+    const zOf = e => parseInt((e.el && e.el.style.zIndex) || "0", 10) || 0;
+    const ents = [];
+    S.mushrooms.forEach(m => {
+      if (!m.collected && isLit(m.x + m.w / 2, m.y + m.h / 2))
+        ents.push({ kind: "mush", ref: m, z: zOf(m) });
+    });
+    S.objects.forEach(o => {
+      if (!o.gone) ents.push({ kind: "obj", ref: o, z: zOf(o) });
+    });
+    ents.sort((a, b) => b.z - a.z);
+    for (const e of ents) {
+      const r = e.ref;
+      const rect = e.kind === "obj" ? GameCore.objRectOf(P, r)
+        : { x: r.x, y: r.y, w: r.w, h: r.h };
+      if (fx < rect.x - rect.w * 0.25 || fx > rect.x + rect.w * 1.25 ||
+          fy < rect.y - rect.h * 0.25 || fy > rect.y + rect.h * 1.25) continue;
+      const alpha = entityAlphaAt(r.img, r.flip, e.kind === "mush" ? (r.tilt || 0) : 0,
+        rect.x, rect.y, rect.w, rect.h, fx, fy);
+      if (alpha >= OPAQUE_ALPHA) return e.kind === "mush" ? r : null;
     }
     return null;
   }
@@ -3231,9 +3448,9 @@ if (typeof document !== "undefined") {
     if (!fr.width) return false;
     const fx = (clientX - fr.left) / fr.width * P.fieldW;
     const fy = (clientY - fr.top) / fr.height * P.fieldH;
-    if (fx < rect.x || fx >= rect.x + rect.w || fy < rect.y || fy >= rect.y + rect.h) return true;
-    const u = (fx - rect.x) / rect.w, v = (fy - rect.y) / rect.h;
-    return imageAlphaAt(r.img, r.flip ? 1 - u : u, v) < 0.12;
+    const alpha = entityAlphaAt(r.img, r.flip, b.type === "mush" ? (r.tilt || 0) : 0,
+      rect.x, rect.y, rect.w, rect.h, fx, fy);
+    return alpha < OPAQUE_ALPHA;
   }
   function tapMushroom(m, clientX, clientY) {
     if (!m || m.collected || !S || S.over || S.cleared || inputGuarded()) return;
@@ -3321,8 +3538,8 @@ if (typeof document !== "undefined") {
     if (!r.width || !r.height) return false;
     const u = (clientX - r.left) / r.width, v = (clientY - r.top) / r.height;
     if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
-    if (imageAlphaAt(o.img, u, v) >= 0.12) return false;
-    const m = resolveMushroomTap(clientX, clientY, null) || mushroomAtClientPoint(clientX, clientY);
+    if (imageAlphaAt(o.img, u, v) >= OPAQUE_ALPHA) return false;
+    const m = resolveMushroomTap(clientX, clientY, null);
     if (!m) return false;
     tapMushroom(m, clientX, clientY);
     return true;
@@ -3604,10 +3821,24 @@ if (typeof document !== "undefined") {
     });
     el.addEventListener("pointerup", e => {
       const moved = Math.hypot(e.clientX - sx, e.clientY - sy);
-      if (moved < 14 && Date.now() - st < 600) { e._kinokoHandled = true; tapCarryItem(it); }
+      if (moved < 14 && Date.now() - st < 600) {
+        e._kinokoHandled = true;
+        /* 当たり判定は運ばれているお題キャラだけ。運び役の鳥をタップしても
+           鳥として処理されず、収穫にもならない */
+        const cm = el.querySelector(".cmush");
+        const r = cm ? cm.getBoundingClientRect() : null;
+        let hit = false;
+        if (r && r.width && r.height) {
+          const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+          hit = u >= 0 && u < 1 && v >= 0 && v < 1 && imageAlphaAt(it.img, u, v) >= OPAQUE_ALPHA;
+        }
+        if (hit) tapCarryItem(it);
+        else shakeEl(el);
+      }
     });
     el.addEventListener("contextmenu", e => e.preventDefault());
     it.el = el;
+    imageAlphaAt(def.img, 0, 0); // 判定用にアルファを先読み
     field.appendChild(el);
     S.carryItem = it;
     positionCarryItem(it);
@@ -3995,6 +4226,7 @@ if (typeof document !== "undefined") {
   }
   document.getElementById("over-continue").addEventListener("click", () => {
     overOverlay.classList.add("hidden");
+    if (S.trayCap < P.tray.capacity + P.tray.adBonus) { unlockTrayByAd(); return; }
     showAdMock(() => {
       S.trayCap += P.tray.adBonus;
       S.over = false;
@@ -4063,7 +4295,7 @@ if (typeof document !== "undefined") {
     { img: "assets/fx_butterfly.png", title: "タップで つかまえる",
       text: "見つけたら タップ！とんでいる ちょうちょや ことりも つかまえられるよ。お題と ちがう子は 下の トレイに しまわれるよ。" },
     { img: "assets/m_aka_bigdots.png", title: "トレイは 6枠",
-      text: "トレイが いっぱいに なると ゲームオーバー。お題が 進むと、トレイの子は 自動で 出ていくよ。" },
+      text: "トレイが いっぱいに なると ゲームオーバー。黒い枠は 広告を 見ると 解放されて 枠が ふえるよ。お題が 進むと、トレイの子は 自動で 出ていくよ。" },
     { img: "assets/obj_tree.png", title: "かくれた子も いるよ",
       text: "物の うしろや キノコの 下にも かくれているよ。軽い物は ドラッグできるよ。木の 枝にも どうぶつが とまっているよ。" },
     { img: "assets/fx_bird.png", title: "ヒントと 広告",
