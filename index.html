@@ -120,6 +120,13 @@
   .reveal-pop { animation:reveal .45s ease; }
   @keyframes reveal { 0% { transform:scale(.6); } 55% { transform:scale(1.18); } 100% { transform:scale(1); } }
   .hint-glow { animation:hintglow .55s ease-in-out 5; z-index:900 !important; }
+  /* 無操作ヒント: 次にタップできるお題キャラを光らせて拡大縮小させる。
+     scaleプロパティはtransform（傾き・反転・移動）と独立に効く */
+  .idle-pulse { animation:idlepulse .8s ease-in-out infinite; z-index:900 !important; }
+  @keyframes idlepulse {
+    0%,100% { scale:1; filter:brightness(1.05) drop-shadow(0 0 4px #ffe94a); }
+    50% { scale:1.22; filter:brightness(1.45) drop-shadow(0 0 16px #ffe94a) drop-shadow(0 0 6px #fff); }
+  }
   @keyframes hintglow {
     50% { transform:scale(1.14); filter:brightness(1.35) drop-shadow(0 0 14px #ffe94a) drop-shadow(0 0 5px #fff); }
   }
@@ -254,7 +261,6 @@
     font-size:15px; line-height:1;
   }
   .tray-slot.ad-locked:active { transform:scale(.94); }
-  #remain { font-size:13px; font-weight:700; color:#5b4226; white-space:nowrap; }
   /* 右下の Netlify バッジ（約70px四方）にボタンが重ならないよう余白を確保 */
   #btn-row { display:flex; gap:8px; align-items:center; }
   #hint-btn {
@@ -335,7 +341,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213j",
+  "buildId": "TEST 2026-1213k",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -420,6 +426,9 @@
   },
   "tutorial": {
     "enabled": true
+  },
+  "idleHint": {
+    "seconds": 10
   },
   "opening": {
     "enabled": true,
@@ -2035,10 +2044,9 @@
     <div id="tray-wrap">
       <div id="tray-label">ほかん<br>トレイ</div>
       <div id="tray"></div>
-      <div id="remain"></div>
     </div>
     <div id="btn-row">
-      <button id="hint-btn">💡 ヒント</button>
+      <button id="hint-btn">🎁 たからのヒント</button>
       <button class="audio-btn" id="bgm-btn" aria-label="BGMのオンオフ">🎵 BGM</button>
       <button class="audio-btn" id="se-btn" aria-label="操作音のオンオフ">🔊 おと</button>
       <button id="restart-btn">↺ やりなおす</button>
@@ -3518,7 +3526,6 @@ if (typeof document !== "undefined") {
   const questsEl = document.getElementById("quests");
   const trayEl = document.getElementById("tray");
   const stageLabel = document.getElementById("stage-label");
-  const remainEl = document.getElementById("remain");
   const bubble = document.getElementById("bubble");
   const typeById = Object.fromEntries(P.types.map(t => [t.id, t]));
   const STAGE_COUNT = P.stageParams.length;
@@ -3747,10 +3754,10 @@ if (typeof document !== "undefined") {
     renderQuests();
     renderTray();
     renderField();
+    resetIdleHint();
     setupCreatures(world !== "cave"); // 洞窟に蝶や鳥はいない
     setupPondTurtles();
     fitField();
-    updateRemain();
     if (idx === 0 && attempt === 0 && tutorialSeen()) showBubble("お題の キノコや どうぶつを タップして 見つけてね！ちがうものは 下のトレイに はいるよ", 6000);
     else if (idx === 1) showBubble("かくれたキノコは、まえのものを うごかすと 見つかるよ", 5000);
     else if (idx === 2 && attempt === 0) showBubble("キノコの 下に キノコが かくれていることも あるよ。上のキノコを タップすると トレイに はいって 下が 出てくるよ", 6500);
@@ -4078,10 +4085,6 @@ if (typeof document !== "undefined") {
     }
   }
 
-  function updateRemain() {
-    remainEl.textContent = "あと " + S.remaining + " こ";
-  }
-
   /* --- お題の進行（収穫・トレイ自動収穫・お題の前進） --- */
 
   /* トレイ内の同種を自動収穫し、完了したお題を外して次を出す。安定するまで繰り返す */
@@ -4115,7 +4118,6 @@ if (typeof document !== "undefined") {
     }
     renderTray();
     renderQuests();
-    updateRemain();
     if (autoCollected > 0) treasureEvent("trayAuto");
     flights.forEach((f, i) => {
       setTimeout(() => flyGhost(f.img, f.from, f.to), i * 110);
@@ -4149,14 +4151,12 @@ if (typeof document !== "undefined") {
         treasureEvent("questComplete");
         card.classList.add("done");
         seQuest();
-        updateRemain();
-        setTimeout(() => { settleQuests(); checkClear(); }, 430);
+            setTimeout(() => { settleQuests(); checkClear(); }, 430);
         return;
       } else {
         settleQuests();
       }
     }
-    updateRemain();
     checkClear();
   }
 
@@ -5128,6 +5128,7 @@ if (typeof document !== "undefined") {
     updateCarry(ts, dt);
     if (S.world === "river" && !S.cleared && !S.over) updateRiver(ts, dt);
     if (S.world === "pond" && !S.cleared && !S.over) updatePond(ts, dt);
+    updateIdleHint();
   }
   requestAnimationFrame(tick);
 
@@ -5161,47 +5162,69 @@ if (typeof document !== "undefined") {
     if (cb) cb();
   });
 
-  /* --- ヒント ---
-     押すたびに、まず たからものの出し方のヒントが3段階で具体化していく。
-     3段階出し切った後（または宝が出た／逃した後）は、従来の広告ヒント
-     （お題の場所を光らせる）になる。 */
+  /* --- たからのヒント ---
+     「🎁 たからのヒント」ボタン。押す→広告（ダミー）→ヒントが
+     1段階進んで表示、という流れで3段階まで具体化していく。
+     お題キャラの場所を教える
+     広告ヒントは廃止（2026-12-13 水谷さん指示）。代わりに無操作が
+     続くと、次にタップできるお題キャラが光って拡大縮小する。 */
   document.getElementById("hint-btn").addEventListener("click", () => {
     if (!S || S.remaining <= 0 || S.over) return;
     const T = S.treasure;
-    if (T && !T.appeared && !T.failed && !T.collected && T.hintLevel < 3) {
-      const lv = T.hintLevel++;
-      showBubble("💡 ヒント" + (lv + 1) + "/3: " + T.hints[lv], 0);
-      return;
-    }
     if (T && T.appeared && !T.collected) {
       showBubble("✨ たからものが 出ているよ。光っている子を タップして 回収してね", 0);
       return;
     }
-    showAdMock(applyHint);
-  });
-  function glowEl(el) {
-    if (!el) return;
-    el.classList.remove("hint-glow"); void el.offsetWidth; el.classList.add("hint-glow");
-    setTimeout(() => el.classList.remove("hint-glow"), 2900);
-  }
-
-  function applyHint() {
-    if (!S) return;
-    const isT = t => S.active.some(q => q.type === t);
-    // 1) 露出している陸のお題キノコ（半隠れは見えているので露出扱い）
-    const landTargets = S.mushrooms.filter(m => !m.collected && isT(m.type));
-    const exposed = landTargets.filter(m => !isBlocked(m));
-    if (exposed.length) {
-      const pick = exposed[Math.floor(Math.random() * exposed.length)];
-      if (S.lantern) { // 夜: 暗闇の中を光らせても見えないので、明かりごと連れていく
-        S.lantern.x = pick.x + pick.w / 2;
-        S.lantern.y = pick.y + pick.h / 2;
-        updateLantern();
-      }
-      glowEl(pick.el);
+    if (T && !T.failed && !T.collected && T.hintLevel < 3) {
+      // 広告（ダミー）を見たらヒントが1段階進んで表示される
+      showAdMock(() => {
+        if (!S || S.treasure !== T || T.hintLevel >= 3) return;
+        const lv = T.hintLevel++;
+        showBubble("🎁 たからのヒント" + (lv + 1) + "/3: " + T.hints[lv], 0);
+      });
       return;
     }
-    // 2) 画面内に出ている動的お題（流れる／運ばれる／亀の背）で、今タップできるもの
+    if (T && T.collected) {
+      showBubble("🎁 たからものは もう回収したよ。コレクションで 見てみてね", 0);
+      return;
+    }
+    if (T && T.failed) {
+      showBubble("🎁 たからものの ヒミツは また今度…ステージを やりなおすと またねらえるよ", 0);
+      return;
+    }
+    // 3段階出し切った後も、広告（ダミー）の後に最後のヒントをもう一度見せる
+    if (T) showAdMock(() => {
+      if (S && S.treasure === T) showBubble("🎁 たからのヒント3/3: " + T.hints[2], 0);
+    });
+  });
+
+  /* --- 無操作ヒント ---
+     一定時間（パラメータ idleHint.seconds、初期値10秒）お題キャラを
+     選択しなければ、次にタップできるお題キャラを1つ光らせて
+     拡大縮小させる。対象は今タップできるものだけ（遮蔽されて
+     取れないもの・解放前のお題・暗闇で取れないものは対象外）。
+     盤面をタップしたらタイマーをリセットし、光も消す。 */
+  let idleLastTapAt = performance.now();
+  let idlePulseEl = null;
+  function idleHintSeconds() {
+    const v = P.idleHint && P.idleHint.seconds;
+    return v != null && v > 0 ? v : 10;
+  }
+  function clearIdlePulse() {
+    if (idlePulseEl) idlePulseEl.classList.remove("idle-pulse");
+    idlePulseEl = null;
+  }
+  function resetIdleHint() {
+    idleLastTapAt = performance.now();
+    clearIdlePulse();
+  }
+  function idleHintTarget() {
+    if (!S || S.over || S.cleared || S.remaining <= 0) return null;
+    const isT = t => S.active.some(q => q.type === t);
+    const land = S.mushrooms.filter(m =>
+      !m.collected && isT(m.type) && !isBlocked(m) &&
+      isLit(m.x + m.w / 2, m.y + m.h / 2));
+    if (land.length) return land[0].el;
     const dyn = [];
     S.flowItems.forEach(it => { if (!it.gone && !it.sunk && isT(it.type)) dyn.push(it.el); });
     if (S.carryItem && isT(S.carryItem.type)) dyn.push(S.carryItem.el);
@@ -5209,37 +5232,18 @@ if (typeof document !== "undefined") {
     (S.creatures || []).forEach(c => {
       if (!c.gone && isT(c.type) && (c.kind !== "bird" || c.active)) dyn.push(c.el);
     });
-    if (dyn.length) { glowEl(dyn[0]); return; }
-    // 3) 陸のお題が全部隠れている場合は、隠している一番上の遮蔽者（物 or キノコ）を光らせる
-    if (landTargets.length) {
-      const pick = landTargets[Math.floor(Math.random() * landTargets.length)];
-      const b = actionableBlocker(pick);
-      if (b) {
-        if (S.lantern) {
-          S.lantern.x = b.ref.x + b.ref.w / 2;
-          S.lantern.y = b.ref.y + b.ref.h / 2;
-          updateLantern();
-        }
-        glowEl(b.ref.el); return;
-      }
-    }
-    // 4) 残りのお題は動的要素の中: 来るのを待つ案内を出す
-    if (S.flowQueue.some(f => isT(f.type)) || S.flowItems.some(it => !it.gone && isT(it.type))) {
-      showBubble("お題のキノコは もうすぐ ながれてくるよ", 3000);
-      return;
-    }
-    if (S.carried && !S.carryDone && isT(S.carried.type)) {
-      showBubble("とりが お題のキノコを はこんでくるよ。そらを 見ててね", 3000);
-      return;
-    }
-    if ((S.pondTurtles || []).some(t => t.has && isT(t.type))) {
-      showBubble("うかんでくるのを まってね", 3000);
-      return;
-    }
-    if ((S.creatures || []).some(c => !c.gone && c.kind === "bird" && isT(c.type))) {
-      showBubble("ことりが とんでくるよ。そらを 見ててね", 3000);
-    }
+    return dyn[0] || null;
   }
+  function updateIdleHint() {
+    if (!S || S.over || S.cleared || S.remaining <= 0) { clearIdlePulse(); return; }
+    if (performance.now() - idleLastTapAt < idleHintSeconds() * 1000) return;
+    const el = idleHintTarget();
+    if (el === idlePulseEl) return;
+    clearIdlePulse();
+    idlePulseEl = el;
+    if (idlePulseEl) idlePulseEl.classList.add("idle-pulse");
+  }
+  field.addEventListener("pointerdown", resetIdleHint);
 
   /* --- ゲームオーバー（トレイ満杯） --- */
   const overOverlay = document.getElementById("over-overlay");
@@ -5323,8 +5327,8 @@ if (typeof document !== "undefined") {
       text: "トレイが いっぱいに なると ゲームオーバー。黒い枠は タップした枠だけ 広告で 解放されるよ。お題の 右の 黒い箱は 広告で お題が 1つ 解放されるよ。" },
     { img: "assets/obj_tree.png", title: "かくれた子も いるよ",
       text: "物の うしろや キノコの 下にも かくれているよ。軽い物は ドラッグできるよ。木の 枝にも どうぶつが とまっているよ。" },
-    { img: "assets/fx_bird.png", title: "ヒントと 広告",
-      text: "困ったら ヒントボタン。たからものの ヒントが 3段階で 出て、その後は 広告の あとに お題の 場所を 教えてくれるよ。" },
+    { img: "assets/fx_bird.png", title: "たからのヒント",
+      text: "下の「🎁 たからのヒント」を押して 広告を 見ると、たからものの 出し方が 3段階で わかるよ。しばらく 見つけられない時は、お題の子が 光って 教えてくれるよ。" },
     { img: "assets/col_key.png", title: "たからものと コレクション",
       text: "ステージごとに ヒミツの 条件が あるよ。条件を 満たすと たからものが あらわれるので、タップして 回収してね。集めた子は 🎁コレクションで 見られるよ（全50種類）。" },
   ];
