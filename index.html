@@ -355,7 +355,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213m",
+  "buildId": "TEST 2026-1213n",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -4244,13 +4244,19 @@ if (typeof document !== "undefined") {
     if (!S || !S.treasure) return null;
     return collectionItems().find(it => it.id === S.treasure.itemId) || null;
   }
+  /* このステージの宝物をコレクションに既に所持しているか
+     （前回プレイで取得済みの場合も含む） */
+  function treasureOwned() {
+    if (!S || !S.treasure) return false;
+    return loadCollection()[S.treasure.itemId] > 0;
+  }
   /* たからもの取得状況アイコンを現在の状態に合わせる */
   function updateTreasureStatus() {
     const el = document.getElementById("treasure-status");
     if (!el) return;
     const T = S && S.treasure;
     let cls = "", txt = "🎁？", label = "たからものは まだ出ていない";
-    if (T && T.collected) { cls = "collected"; txt = "🎁✓"; label = "たからものは 回収済み"; }
+    if (T && (T.collected || treasureOwned())) { cls = "collected"; txt = "🎁✓"; label = "たからものは 回収済み"; }
     else if (T && T.appeared) { cls = "appeared"; txt = "🎁✨"; label = "たからものが 出ているよ"; }
     else if (T && T.failed) { cls = "failed"; txt = "🎁✕"; label = "たからものは このステージでは もう出ない"; }
     el.className = cls;
@@ -5208,16 +5214,18 @@ if (typeof document !== "undefined") {
   document.getElementById("hint-btn").addEventListener("click", () => {
     if (!S) return;
     const T = S.treasure;
-    if ((S.remaining <= 0 || S.over) && !(T && T.collected)) return;
+    if ((S.remaining <= 0 || S.over) && !(T && (T.collected || treasureOwned()))) return;
     if (!T) return;
-    if (T.appeared && !T.collected) {
-      showBubble("✨ たからものが 出ているよ。光っている子を タップして 回収してね", 0);
+    // 回収済み・コレクション所持済み: 広告なしで宝の出し方
+    // （3段階すべて）をそのまま表示
+    // （2026-12-13 水谷さん指示「この場合は宝の出し方表示だよ」。
+    //   前回プレイで取得済みの場合も含む）
+    if (T.collected || treasureOwned()) {
+      showAllTreasureHints(T, "🎁 たからものは もう回収したよ");
       return;
     }
-    // 回収済み: 広告なしで宝の出し方（3段階すべて）をそのまま表示
-    // （2026-12-13 水谷さん指示「この場合は宝の出し方表示だよ」）
-    if (T.collected) {
-      showAllTreasureHints(T, "🎁 たからものは もう回収したよ");
+    if (T.appeared && !T.collected) {
+      showBubble("✨ たからものが 出ているよ。光っている子を タップして 回収してね", 0);
       return;
     }
     if (T.hintLevel < 3) {
