@@ -268,7 +268,7 @@
 </style>
 <script type="application/json" id="game-params">
 {
-  "buildId": "TEST 2026-1213e",
+  "buildId": "TEST 2026-1213f",
   "fieldW": 100,
   "fieldH": 150,
   "tray": {
@@ -354,6 +354,14 @@
     "turtle": {
       "img": "assets/fx_turtle.png",
       "aspect": 1.81
+    },
+    "birdCarrier": {
+      "img": "assets/fx_bird_carrier.png",
+      "aspect": 1.919
+    },
+    "turtleCarrier": {
+      "img": "assets/fx_turtle_carrier.png",
+      "aspect": 1.719
     },
     "lantern": {
       "img": "assets/fx_lantern.png",
@@ -447,8 +455,8 @@
       },
       {
         "id": "turtle",
-        "img": "assets/fx_turtle.png",
-        "aspect": 1.81,
+        "img": "assets/fx_turtle_carrier.png",
+        "aspect": 1.719,
         "wMul": 2.1,
         "weight": 20
       }
@@ -612,6 +620,7 @@
       "img": "assets/fx_butterfly.png",
       "aspect": 1.434,
       "animal": true,
+      "sizeMul": 0.95,
       "worlds": ["forest", "river", "pond"]
     },
     {
@@ -620,6 +629,7 @@
       "img": "assets/fx_bug.png",
       "aspect": 1.324,
       "animal": true,
+      "sizeMul": 0.8,
       "worlds": ["forest", "river", "pond"]
     },
     {
@@ -628,6 +638,7 @@
       "img": "assets/fx_turtle.png",
       "aspect": 1.81,
       "animal": true,
+      "sizeMul": 1.3,
       "worlds": ["river", "pond"]
     },
     {
@@ -636,6 +647,7 @@
       "img": "assets/animal_rikugame.png",
       "aspect": 1.45,
       "animal": true,
+      "sizeMul": 1.15,
       "worlds": ["forest"]
     },
     {
@@ -644,6 +656,7 @@
       "img": "assets/animal_risu.png",
       "aspect": 0.9,
       "animal": true,
+      "sizeMul": 0.95,
       "worlds": ["forest"]
     },
     {
@@ -652,6 +665,7 @@
       "img": "assets/animal_nezumi.png",
       "aspect": 0.847,
       "animal": true,
+      "sizeMul": 0.8,
       "worlds": ["forest"]
     },
     {
@@ -660,6 +674,7 @@
       "img": "assets/animal_araiguma.png",
       "aspect": 0.866,
       "animal": true,
+      "sizeMul": 1.2,
       "worlds": ["forest"]
     },
     {
@@ -668,15 +683,37 @@
       "img": "assets/animal_kuma.png",
       "aspect": 0.632,
       "animal": true,
+      "sizeMul": 1.4,
       "worlds": ["forest"]
     },
     {
       "id": "animal_bird",
+      "name": "スズメ",
+      "img": "assets/animal_bird_ground.png",
+      "aspect": 1.121,
+      "animal": true,
+      "sizeMul": 0.9,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "animal_fukurou",
+      "name": "フクロウ",
+      "img": "assets/animal_fukurou.png",
+      "aspect": 0.747,
+      "animal": true,
+      "sizeMul": 1.05,
+      "worlds": ["forest", "river", "pond"],
+      "perchOnly": true
+    },
+    {
+      "id": "animal_bird_fly",
       "name": "ことり",
       "img": "assets/fx_bird.png",
       "aspect": 1.169,
       "animal": true,
-      "worlds": ["forest", "river", "pond"]
+      "sizeMul": 0.95,
+      "worlds": ["forest", "river", "pond"],
+      "roamOnly": true
     }
   ],
   "kinGroups": [
@@ -719,6 +756,26 @@
         "river",
         "pond"
       ]
+    },
+    {
+      "id": "tree_pine",
+      "img": "assets/obj_tree_pine.png",
+      "aspect": 0.492,
+      "w": 23,
+      "occluder": true,
+      "heavy": true,
+      "shrinkable": true,
+      "worlds": ["forest", "river", "pond"]
+    },
+    {
+      "id": "tree_sakura",
+      "img": "assets/obj_tree_sakura.png",
+      "aspect": 0.982,
+      "w": 34,
+      "occluder": true,
+      "heavy": true,
+      "shrinkable": true,
+      "worlds": ["forest", "river", "pond"]
     },
     {
       "id": "stump",
@@ -1540,12 +1597,17 @@ const GameCore = (() => {
       if (100 + Math.floor(o.y) <= mushZ) return; // キノコより背面の物はタップを奪わない
       if (mode === "revealed") {
         if (!o.fixed) return; // 軽い物はどかせる
-        blockers.push(objRectOf(P, { x: o.x, y: o.y, w: o.w, aspect: o.aspect, shrunk: !!o.shrinkable }));
+        if (o.shrinkable) return; // 木は枝の子を全部見つけた後にタップで消える
+        blockers.push(rectOf(o.x, o.y, o.w, o.aspect));
       } else {
         blockers.push(rectOf(o.x, o.y, o.w, o.aspect));
       }
     });
-    if (!blockers.length) return 1;
+    // 矩形に重ならない遮蔽物は面積に影響しないので先に除く（高速化）
+    const overlapping = blockers.filter(b =>
+      b.x < mr.x + mr.w && b.x + b.w > mr.x && b.y < mr.y + mr.h && b.y + b.h > mr.y);
+    if (!overlapping.length) return 1;
+    blockers.length = 0; overlapping.forEach(b => blockers.push(b));
     // 座標圧縮で「どの遮蔽物矩形にも覆われていない面積」を正確に求める
     const xs = [mr.x, mr.x + mr.w], ys = [mr.y, mr.y + mr.h];
     blockers.forEach(b => {
@@ -1592,7 +1654,7 @@ const GameCore = (() => {
   function pickTypes(P, sp, rnd) {
     const world = sp.world || "forest";
     // worlds 指定のある種類はそのワールドでのみ登場する（例: ひかりは洞窟専用）
-    const allIds = P.types.filter(t => !t.worlds || t.worlds.indexOf(world) >= 0).map(t => t.id);
+    const allIds = P.types.filter(t => !t.roamOnly && !t.perchOnly && (!t.worlds || t.worlds.indexOf(world) >= 0)).map(t => t.id);
     const pool = new Set(allIds);
     const used = new Set();
     const picked = [];
@@ -1661,7 +1723,7 @@ const GameCore = (() => {
       const defs = [
         { kind: "bfly", type: "animal_butterfly", n: CR.butterflies || 0 },
         { kind: "bug", type: "animal_bug", n: CR.bugs != null ? CR.bugs : (CR.bug ? 1 : 0) },
-        { kind: "bird", type: "animal_bird", n: CR.birds != null ? CR.birds : 1 },
+        { kind: "bird", type: "animal_bird_fly", n: CR.birds != null ? CR.birds : 1 },
       ];
       defs.forEach(d => {
         for (let i = 0; i < d.n; i++) roamers.push({ kind: d.kind, type: d.type });
@@ -1676,6 +1738,15 @@ const GameCore = (() => {
     /* --- 動的要素の切り分け ---
        流れるキノコ（川）と亀の背のキノコ（池）は「常時または周期的に必ず到達可能」な
        発見要素として扱い、陸上配置からは外す。どちらも全消し・お題の対象に含まれる */
+    /* 乗り物に乗る・鳥に運ばれる個体は動物以外から選ぶ。
+       カメがカメに乗る／ことりが鳥に運ばれる混同を防ぎ、
+       動物は必ず盤面で見える静的配置にする（2026-12-13 カメが現れない指摘） */
+    const popRiderSpec = () => {
+      for (let i = specs.length - 1; i >= 0; i--) {
+        if (!typeById[specs[i]].animal) return specs.splice(i, 1)[0];
+      }
+      return specs.pop();
+    };
     const flow = [];
     if (world === "river") {
       const nFlow = Math.min(sp.flowing || 0, Math.max(0, specs.length - 4));
@@ -1687,7 +1758,7 @@ const GameCore = (() => {
       for (let i = 0; i < nFlow; i++) {
         let r = rnd() * wsum, vehicle = vpool[vpool.length - 1].id;
         for (const v of vpool) { r -= (v.weight || 1); if (r < 0) { vehicle = v.id; break; } }
-        flow.push({ type: specs.pop(), vehicle, sinker: rnd() < sinkRate });
+        flow.push({ type: popRiderSpec(), vehicle, sinker: rnd() < sinkRate });
       }
     }
     const turtles = [];
@@ -1696,7 +1767,7 @@ const GameCore = (() => {
       const nT = Math.min(wantT, Math.max(0, specs.length - 4));
       const pondVehicles = ["turtle", "leaf", "log"];
       for (let i = 0; i < nT; i++)
-        turtles.push({ type: specs.pop(), vehicle: pondVehicles[i % pondVehicles.length] });
+        turtles.push({ type: popRiderSpec(), vehicle: pondVehicles[i % pondVehicles.length] });
     }
 
     /* --- オブジェクト配置 --- */
@@ -1739,7 +1810,7 @@ const GameCore = (() => {
           // 川ステージでは岸のどこにでも置けるよう、木も縦位置の制限を外す（森では従来通り上部）
           y = 4 + rnd() * (H - h - 8);
         } else {
-          y = id === "tree" ? rnd() * (H * 0.30) : 4 + rnd() * (H - h - 8);
+          y = id.indexOf("tree") === 0 ? rnd() * (H * 0.30) : 4 + rnd() * (H - h - 8);
         }
         ok = objects.every(o => {
           const dx = (o.x + o.w / 2) - (x + w / 2), dy = (o.y + o.h / 2) - (y + h / 2);
@@ -1800,7 +1871,7 @@ const GameCore = (() => {
     const fixedOcc = occluders.filter(o => o.fixed);
     /* 全隠れの受け手: 動かせる軽い物＋タップで縮む大きな物（木）。
        縮まない大きな物（切り株・岩・丸太）の後ろには全隠れを作らない（半隠れ専用） */
-    const hideHosts = movableOcc.concat(occluders.filter(o => o.shrinkable));
+    const hideHosts = movableOcc; // 木の後ろには全隠れを作らない（木は枝の子を全部見つけてから消えるため）
 
     /* --- キノコ配置（陸上分） --- */
     const APP = appearanceOf(P);
@@ -1815,7 +1886,8 @@ const GameCore = (() => {
     const hiddenSet = new Set();
     const halfSet = new Set();
     {
-      const idxs = shuffle(order.map(o => o.i), rnd);
+      /* 動物は隠さない（見当たらずクリア不能になるため。全隠れ・半隠れとも対象外） */
+      const idxs = shuffle(order.filter(o => !typeById[o.type].animal).map(o => o.i), rnd);
       let p = 0;
       if (hideHosts.length) {
         for (; p < Math.min(hideCount, idxs.length); p++) hiddenSet.add(idxs[p]);
@@ -1843,7 +1915,7 @@ const GameCore = (() => {
     const mushrooms = [];
     order.forEach((spec, k) => {
       const def = typeById[spec.type];
-      const baseW = 11.5 + rnd() * 3;
+      const baseW = (11.5 + rnd() * 3) * (def.sizeMul || 1);
       const flip = rnd() < APP.flipRate;
       let done = false;
       if (hiddenSet.has(spec.i) && hideHosts.length) {
@@ -1934,7 +2006,8 @@ const GameCore = (() => {
         const h = w / def.aspect;
         const tilt = (rnd() * 2 - 1) * APP.tiltMaxDeg;
         let best = null;
-        for (let t = 0; t < 40; t++) {
+        const isAnimal = !!def.animal;
+        for (let t = 0; t < (isAnimal ? 55 : 40); t++) {
           // 後半の試行ほどセル内を広く探す（固定物に覆われたセルでも逃げ場を作る）
           const spread = (0.35 + sp.overlap * 1.6) * (t < 14 ? 1 : 2.2);
           const jx = (rnd() - 0.5) * cellW * spread;
@@ -1952,8 +2025,23 @@ const GameCore = (() => {
             const ccx = x + w / 2, ccy = y + h / 2;
             if (Math.abs(ccx - riverCenterX(P, ccy)) < 13 + w * 0.25) worst = Math.max(worst, 1.4);
           }
-          if (!best || worst < best.worst) best = { x, y, worst };
-          if (tapInit >= 0.55 && tapRev >= 0.7) break;
+          if (!best || worst < best.worst) best = { x, y, worst, tapInit };
+          if (isAnimal ? (tapInit >= 0.7 && tapRev >= 0.8) : (tapInit >= 0.55 && tapRev >= 0.7)) break;
+        }
+        if (isAnimal && (!best || best.tapInit < 0.55)) {
+          /* 動物は「必ず見える」保証: セル外も含め盤面を格子走査し、
+             タップ到達面積が最大の位置へ置く（川の帯の中は避ける） */
+          for (let gy = 2; gy <= H - h - 2 && (!best || best.tapInit < 0.9); gy += 7) {
+            for (let gx = 1; gx <= W - w - 1; gx += 7) {
+              if (world === "river" &&
+                  Math.abs(gx + w / 2 - riverCenterX(P, gy + h / 2)) < 13 + w * 0.25) continue;
+              const cand = { x: gx, y: gy, w, aspect: def.aspect };
+              const tapInit = tappableFrac(P, objects, cand, "initial");
+              const tapRev = tappableFrac(P, objects, cand, "revealed");
+              const worst = (1 - tapRev) + 0.5 * (1 - tapInit);
+              if (!best || worst < best.worst) best = { x: gx, y: gy, worst, tapInit };
+            }
+          }
         }
         let px = best.x, py = best.y;
         if (world === "river") {
@@ -1977,7 +2065,8 @@ const GameCore = (() => {
     if (stackRate > 0 && mushrooms.length >= 4) {
       const underCount = Math.round(totalMush * stackRate);
       const candidates = shuffle(
-        mushrooms.map((m, i) => i).filter(i => !mushrooms[i].hiddenBy && !mushrooms[i].halfHiddenBy), rnd);
+        mushrooms.map((m, i) => i).filter(i => !mushrooms[i].hiddenBy && !mushrooms[i].halfHiddenBy &&
+          !typeById[mushrooms[i].type].animal), rnd);
       // 大きさ段階の降順に並べ替える（安定ソートで同段階内はシャッフル順を維持）。
       // チェーンはこの順に組むため、各リンクで「上（隠す側）の段階 ≧ 下の段階」が成り立ち、
       // 小さいキノコが大きいキノコの上に乗って下を隠してしまう配置にならない
@@ -2018,6 +2107,42 @@ const GameCore = (() => {
     }
     mushrooms.forEach(m => { if (m.z == null) m.z = 10 + Math.floor(m.y); });
 
+    /* --- 木の枝に止まるどうぶつ（フクロウ・スズメ・リス） ---
+       木ごとに最大1体、お題個数に数える追加個体として枝に止まらせる。
+       葉に少し重なる位置でも前面に描くので必ず見えてタップできる。
+       その木の枝の子（＋葉陰の半隠れ）を全部見つけてから木をタップすると木が消える */
+    let perchCount = 0;
+    if (world !== "cave") {
+      const perchTypes = ["animal_fukurou", "animal_bird", "animal_risu"]
+        .filter(id => typeById[id] && (!typeById[id].worlds || typeById[id].worlds.indexOf(world) >= 0));
+      const trees = shuffle(objects.filter(o => o.shrinkable), rnd);
+      const perchOrder = shuffle(perchTypes.slice(), rnd);
+      trees.slice(0, 3).forEach((tree, ti) => {
+        const type = perchOrder[ti % perchOrder.length];
+        const def = typeById[type];
+        const w = Math.max(11.5 * (def.sizeMul || 1), minWU);
+        const h = w / def.aspect;
+        let best = null;
+        for (let t = 0; t < 24; t++) {
+          const cx = tree.x + tree.w * (0.22 + rnd() * 0.56);
+          const cy = tree.y + tree.h * (0.10 + rnd() * 0.28);
+          const x = Math.min(Math.max(cx - w / 2, 0), W - w);
+          const y = Math.min(Math.max(cy - h / 2, 0), H - h);
+          const cand = { x, y, w, aspect: def.aspect, z: 100 + Math.floor(tree.y) + 5 };
+          const tapInit = tappableFrac(P, objects, cand, "initial");
+          if (!best || tapInit > best.tapInit) best = { x, y, tapInit };
+          if (tapInit >= 0.9) break;
+        }
+        if (!best || best.tapInit < 0.55) return;
+        mushrooms.push({ type, x: best.x, y: best.y, w, h, aspect: def.aspect, img: def.img,
+          hiddenBy: null, perchBy: tree.uid, tier: 1, flip: rnd() < APP.flipRate,
+          tilt: (rnd() * 2 - 1) * 4, z: 100 + Math.floor(tree.y) + 5, coveredBy: null });
+        const q = quests.find(q => q.type === type);
+        if (q) q.count++; else quests.push({ type, count: 1 });
+        perchCount++;
+      });
+    }
+
     /* --- 鳥に運ばれるキノコ（発見要素） ---
        遮蔽されておらず、他のキノコの土台にもなっていない陸キノコを1体だけ抜く。
        運搬中も全消し・お題の対象で、周期的に必ず画面を横切るので到達可能として扱う */
@@ -2025,7 +2150,7 @@ const GameCore = (() => {
     if (sp.birdCarry !== false && stageIdx + 1 >= DISC.birdCarryMinStage) {
       const freeIdx = mushrooms.map((m, i) => i).filter(i => {
         const m = mushrooms[i];
-        return !m.hiddenBy && !m.halfHiddenBy && m.coveredBy == null &&
+        return !typeById[m.type].animal && !m.hiddenBy && !m.halfHiddenBy && m.coveredBy == null &&
           !mushrooms.some(o => o.coveredBy === i);
       });
       if (freeIdx.length) {
@@ -2036,7 +2161,7 @@ const GameCore = (() => {
       }
     }
 
-    return { stageIdx, world, objects, mushrooms, quests, slots: sp.slots, flow, carried, turtles, roamers,
+    return { stageIdx, world, objects, mushrooms, quests, slots: sp.slots, flow, carried, turtles, roamers, perchCount,
              lantern: lanternOf(P, sp), special: !!sp.special };
   }
 
@@ -2148,14 +2273,14 @@ const GameCore = (() => {
     const roamers = gen.roamers || [];
     const dynCount = flow.length + turtles.length + (gen.carried ? 1 : 0) + roamers.length;
     const sum = gen.quests.reduce((a, q) => a + q.count, 0);
-    if (sum !== sp.total + roamers.length)
-      errors.push("quest sum " + sum + " != total+roamers " + (sp.total + roamers.length));
+    if (sum !== sp.total + roamers.length + (gen.perchCount || 0))
+      errors.push("quest sum " + sum + " != total+roamers+perch " + (sp.total + roamers.length + (gen.perchCount || 0)));
     if (gen.world === "cave" && roamers.length) errors.push("roamers in cave");
     if (gen.world !== "cave" && (!P.creatures || P.creatures.roamAsTargets !== false)) {
       const CR = P.creatures || {};
       const want = { animal_butterfly: CR.butterflies || 0,
                      animal_bug: CR.bugs != null ? CR.bugs : (CR.bug ? 1 : 0),
-                     animal_bird: CR.birds != null ? CR.birds : 1 };
+                     animal_bird_fly: CR.birds != null ? CR.birds : 1 };
       Object.keys(want).forEach(t => {
         const got = roamers.filter(r => r.type === t).length;
         if (got !== want[t]) errors.push("roamer count " + t + " " + got + " != " + want[t]);
@@ -2194,12 +2319,37 @@ const GameCore = (() => {
     } else if (turtles.length) {
       errors.push("turtle items in non-pond world");
     }
+    const typeDefById = Object.fromEntries(P.types.map(t => [t.id, t]));
+    /* 動物の可視性保証: 静的配置の動物は隠れ・半隠れ・スタック下にならず、
+       初期状態でタップ到達面積55%以上。動的要素（流れ・池・鳥の運搬）の
+       乗客は動物でないこと（運び役との混同防止） */
+    mush.forEach((m, i) => {
+      const d = typeDefById[m.type];
+      if (d && d.animal) {
+        if (m.hiddenBy || m.halfHiddenBy || m.coveredBy != null)
+          errors.push("animal hidden/stacked mush=" + i + " type=" + m.type);
+        const tapInit = tappableFrac(P, gen.objects, m, "initial");
+        if (tapInit < 0.55)
+          errors.push("animal not visible mush=" + i + " type=" + m.type + " tap=" + tapInit.toFixed(2));
+      }
+      if (d && d.roamOnly) errors.push("roamOnly type placed statically mush=" + i);
+      if (m.perchBy) {
+        const tree = gen.objects.find(o => (o.uid || o.id) === m.perchBy);
+        if (!tree || !tree.shrinkable) errors.push("perch not on tree mush=" + i);
+      }
+    });
+    flow.concat(turtles).forEach((f, i) => {
+      const d = typeDefById[f.type];
+      if (d && d.animal) errors.push("animal as rider dyn=" + i + " type=" + f.type);
+    });
+    if (gen.carried && typeDefById[gen.carried.type] && typeDefById[gen.carried.type].animal)
+      errors.push("animal carried by bird type=" + gen.carried.type);
     if (gen.carried && gen.stageIdx + 1 < DISC.birdCarryMinStage)
       errors.push("carried mushroom in early stage");
     if (gen.carried && sp.birdCarry === false)
       errors.push("carried mushroom in birdCarry:false stage");
     /* 種類・オブジェクトのワールド制限（洞窟専用キノコが森に出る等を防ぐ） */
-    const typeDefById = Object.fromEntries(P.types.map(t => [t.id, t]));
+    /* typeDefById は上で定義済み */
     const objDefById = Object.fromEntries(P.objects.map(o => [o.id, o]));
     gen.quests.forEach(q => {
       const t = typeDefById[q.type];
@@ -2256,13 +2406,7 @@ const GameCore = (() => {
         else {
           // 全隠れは「動かせる軽い物」か「タップで縮む大きな物（木）」の後ろだけ。
           // 縮まない大きな物（切り株・岩・丸太）の後ろに全隠れを作ると二度と姿が見えない
-          if (o.fixed && !o.shrinkable) errors.push("fully hidden behind non-shrinkable fixed object mush=" + i);
-          if (o.shrinkable) {
-            // 縮んだ後の矩形では被覆率が0.45未満になること（タップで縮めれば必ず見える）
-            const covS = overlapRatio(rectOf(m.x, m.y, m.w, m.aspect),
-              objRectOf(P, { x: o.x, y: o.y, w: o.w, aspect: o.aspect, shrunk: true }));
-            if (covS >= 0.45) errors.push("not revealed by shrink mush=" + i + " covShrunk=" + covS.toFixed(2));
-          }
+          if (o.fixed) errors.push("fully hidden behind fixed object mush=" + i);
           const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
           if (cx < o.x || cx > o.x + o.w || cy < o.y || cy > o.y + o.h)
             errors.push("hidden center outside occluder mush=" + i);
@@ -2604,6 +2748,10 @@ if (typeof document !== "undefined") {
       if (occId) {
         const occ = S.objects.find(o => (o.uid || o.id) === occId);
         if (occ && occ.el) m.el.style.zIndex = parseInt(occ.el.style.zIndex, 10) - 1;
+      }
+      if (m.perchBy) {
+        const tree = S.objects.find(o => (o.uid || o.id) === m.perchBy);
+        if (tree && tree.el) m.el.style.zIndex = parseInt(tree.el.style.zIndex, 10) + 5;
       }
     });
     // 洞窟: 暗闇とランタンを最前面に（バブル・ヒントの光はさらに上）
@@ -3048,22 +3196,25 @@ if (typeof document !== "undefined") {
           // 画像の透明部分（幹の横など）で見えているキノコをタップした場合はそちらを優先
           if (tryTapThroughObject(o, e.clientX, e.clientY)) return;
           if (o.shrinkable) {
-            // 縮む大きな物: 要素の箱ごと根元を固定して縮める。
-            // 箱が小さくなるので、後ろにいたキノコがそのままタップできるようになる
-            o.shrunk = !o.shrunk;
-            const r = GameCore.objRectOf(P, o);
-            el.style.transition = "left .3s ease, top .3s ease, width .3s ease";
-            elPos(el, r.x, r.y, r.w);
-            setTimeout(() => { el.style.transition = ""; }, 330);
-            if (o.shrunk) { beep(740, 0, 0.07, "sine", 0.08); beep(988, 0.05, 0.1, "sine", 0.07); }
-            else { beep(988, 0, 0.07, "sine", 0.07); beep(740, 0.05, 0.1, "sine", 0.08); }
-            if (S && !S.shrinkHintShown) {
-              S.shrinkHintShown = true;
-              showBubble(o.shrunk
-                ? "木が 小さくなったよ。うしろを 見てみてね"
-                : "木は タップで 小さく なるよ", 3500);
+            // 木: 枝に止まっている子・葉陰に隠れている子を全部見つける（収穫／トレイ）までは消えない。
+            // 残っている間は揺れて知らせる。全部いなくなったらタップで木が消える
+            const uid = o.uid || o.id;
+            const left = S.mushrooms.filter(m => !m.collected &&
+              (m.perchBy === uid || m.hiddenBy === uid || m.halfHiddenBy === uid));
+            if (left.length) {
+              shakeEl(el);
+              seWrong();
+              showBubble("まだ だれか いるよ。枝や 葉っぱの かげを よく見てね", 3500);
+            } else if (!o.gone) {
+              o.gone = true;
+              el.style.transition = "opacity .45s ease, transform .45s ease";
+              el.style.opacity = "0";
+              el.style.transform = "scale(.92)";
+              el.style.pointerEvents = "none";
+              beep(660, 0, 0.08, "sine", 0.08); beep(880, 0.06, 0.12, "sine", 0.07);
+              setTimeout(() => el.remove(), 480);
+              checkReveals();
             }
-            checkReveals();
           } else {
             // 縮む部分のない大きな物: ドラッグしてもタップしても動かない。小さく揺れて「うごかない」を返す
             shakeEl(el);
@@ -3293,7 +3444,7 @@ if (typeof document !== "undefined") {
     el.className = "carry-item";
     el.style.width = "17%";
     el.style.zIndex = 320;
-    el.innerHTML = '<img class="cbird" src="' + P.fx.bird.img + '" alt="" style="transform:scaleX(' + dir + ')">' +
+    el.innerHTML = '<img class="cbird" src="' + (P.fx.birdCarrier || P.fx.bird).img + '" alt="" style="transform:scaleX(' + dir + ')">' +
       '<img class="cmush" src="' + def.img + '" alt="" style="width:' + (mw / 17 * 100).toFixed(0) + '%">';
     let sx = 0, sy = 0, st = 0;
     el.addEventListener("pointerdown", e => {
@@ -3363,7 +3514,7 @@ if (typeof document !== "undefined") {
     S.pondTurtles = [];
     if (!S || S.world !== "pond" || !S.gen.turtles) return;
     const PD = GameCore.pondOf(P);
-    const pondVehicleImg = { turtle: P.fx.turtle.img, leaf: P.fx.leaf.img, log: "assets/obj_log.png" };
+    const pondVehicleImg = { turtle: (P.fx.turtleCarrier || P.fx.turtle).img, leaf: P.fx.leaf.img, log: "assets/obj_log.png" };
     S.gen.turtles.forEach((t, i) => {
       const def = typeById[t.type];
       const el = document.createElement("div");
@@ -3372,7 +3523,7 @@ if (typeof document !== "undefined") {
       el.style.zIndex = 60;
       const WFX = P.waterFx || {};
       el.innerHTML = '<div class="tin"><span class="ripple"></span><span class="ripple r2"></span>' +
-        '<div class="bob"><img class="timg" src="' + (pondVehicleImg[t.vehicle] || P.fx.turtle.img) + '" alt="">' +
+        '<div class="bob"><img class="timg" src="' + (pondVehicleImg[t.vehicle] || (P.fx.turtleCarrier || P.fx.turtle).img) + '" alt="">' +
         '<img class="tmush" src="' + def.img + '" alt=""></div></div>';
       el.style.setProperty("--bob-dur", ((WFX.bobSeconds || 2.4) * (0.85 + Math.random() * 0.4)).toFixed(2) + "s");
       el.style.setProperty("--ripple-dur", (WFX.rippleSeconds || 2.8) + "s");
